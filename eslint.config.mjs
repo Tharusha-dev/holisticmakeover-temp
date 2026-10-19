@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Static reference design the app was ported from
+    "eventvendors-site/**",
   ]),
 ]);
 
