@@ -1,20 +1,7 @@
-import { ClosingSection } from "@/components/site/Visibility";
-
-/** Sections shown under every space: the closing call to action (Academy and Event Prep only) and our story. */
+/** Our story, under Home. */
 export default function Story() {
   return (
     <>
-      <ClosingSection>
-        <div className="wrap">
-          <div className="close-box">
-            <h2>Looking for an event vendor, or ready to become one?</h2>
-            <div className="btns">
-              <a href="#eventvendors">Visit Event Vendors</a>
-            </div>
-          </div>
-        </div>
-      </ClosingSection>
-
       <section className="section soft" id="story">
         <div className="wrap story">
           <div className="eyebrow">Our story</div>

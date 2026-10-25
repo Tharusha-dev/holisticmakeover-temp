@@ -1,0 +1,101 @@
+/**
+ * The option lists from the database lookup tables (section 2). The same catalog drives the vendor
+ * profile form and the customer filters, so a filter never offers something no vendor can choose.
+ */
+
+export type CategoryKey = "event_services" | "event_prep" | "vendor_support";
+
+export type Option = { id: number; value: string; label: string; sort: number; hidden: boolean };
+
+export type Question = {
+  defId: number;
+  key: string;
+  label: string;
+  kind: "single" | "multi";
+  required: boolean;
+  filterable: boolean;
+  options: Option[];
+};
+
+export type VendorType = {
+  id: number;
+  key: string;
+  name: string;
+  plural: string;
+  categoryKey: CategoryKey;
+  planId: number;
+  hasGender: boolean;
+  extendedLanguages: boolean;
+  sort: number;
+  questions: Question[];
+};
+
+export type Category = { id: number; key: CategoryKey; name: string; allowsOnline: boolean; sort: number };
+
+export type Plan = { id: number; key: string; name: string; amountLkr: number; periodMonths: number; freeUntil: string | null };
+
+export type Location = { id: number; country: string; name: string; isOnline: boolean; sort: number; hidden: boolean };
+
+export type Language = { id: number; name: string; extended: boolean; sort: number; hidden: boolean };
+
+export type Catalog = {
+  categories: Category[];
+  types: VendorType[];
+  plans: Plan[];
+  locations: Location[];
+  languages: Language[];
+};
+
+export const CATEGORY_KEYS: CategoryKey[] = ["event_services", "event_prep", "vendor_support"];
+
+export function isCategoryKey(k: string): k is CategoryKey {
+  return (CATEGORY_KEYS as string[]).includes(k);
+}
+
+export function typeByKey(c: Catalog, key: string | null | undefined) {
+  return c.types.find((t) => t.key === key);
+}
+
+export function typeById(c: Catalog, id: number | null | undefined) {
+  return c.types.find((t) => t.id === id);
+}
+
+export function categoryByKey(c: Catalog, key: string | null | undefined) {
+  return c.categories.find((x) => x.key === key);
+}
+
+export function typesIn(c: Catalog, category: CategoryKey) {
+  return c.types.filter((t) => t.categoryKey === category);
+}
+
+export function visible<T extends { hidden: boolean }>(xs: T[]) {
+  return xs.filter((x) => !x.hidden);
+}
+
+/** Locations grouped by country, with "Online, any country" only where the category allows it. */
+export function locationGroups(c: Catalog, opts: { online: boolean; includeHidden?: boolean }) {
+  const groups: { label: string; options: Location[] }[] = [];
+  for (const l of c.locations) {
+    if (l.hidden && !opts.includeHidden) continue;
+    if (l.isOnline && !opts.online) continue;
+    let g = groups.find((x) => x.label === l.country);
+    if (!g) groups.push((g = { label: l.country, options: [] }));
+    g.options.push(l);
+  }
+  return groups;
+}
+
+/** Languages a vendor type may choose (academies also get Hindi, Arabic, Spanish and French). */
+export function languagesFor(c: Catalog, t: VendorType | undefined, includeHidden = false) {
+  return c.languages.filter((l) => (includeHidden || !l.hidden) && (!l.extended || !!t?.extendedLanguages));
+}
+
+/** The listing fee due now: the first period is free for plans signed up before free_until. */
+export function planDue(plan: Plan, firstPeriod: boolean, today: string) {
+  const free = firstPeriod && !!plan.freeUntil && today < plan.freeUntil;
+  return { free, amount: free ? 0 : plan.amountLkr };
+}
+
+export function formatLkr(n: number) {
+  return "LKR " + n.toLocaleString("en-LK");
+}

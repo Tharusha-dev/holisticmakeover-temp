@@ -1,82 +1,4 @@
-import type { SpaceKey } from "./types";
-
-export const SPACES: SpaceKey[] = ["home", "courses", "fit", "lec", "evp"];
-
-/** Space to the hash shown in the address bar. */
-export const SPACE_HASH: Record<SpaceKey, string> = {
-  home: "home",
-  courses: "courses",
-  fit: "fitness",
-  lec: "lecturers",
-  evp: "eventvendors",
-};
-
-/** Hash to space. */
-export const HASH_SPACE: Record<string, SpaceKey> = {
-  home: "home",
-  courses: "courses",
-  fitness: "fit",
-  lecturers: "lec",
-  eventvendors: "evp",
-};
-
-/** Header call to action for each space: [label, href]. */
-export const HEADER_CTA: Record<SpaceKey, [string, string]> = {
-  home: ["List your service", "#home-list"],
-  courses: ["List Your Academy", "#trainers"],
-  fit: ["Become a Provider", "#pricing"],
-  lec: ["Become a Coach", "#pricing"],
-  evp: ["Become a Vendor", "#pricing"],
-};
-
 export const LAUNCH_DATE = "28 October 2026";
-
-export type LocationGroup = { label: string; options: string[] };
-
-export const LOCATION_GROUPS: LocationGroup[] = [
-  { label: "Sri Lanka", options: ["Colombo", "Gampaha", "Negombo", "Kandy", "Bentota", "Hikkaduwa", "Beruwala", "Jaffna", "Trincomalee"] },
-  { label: "Australia", options: ["Melbourne", "Sydney"] },
-  { label: "United Kingdom", options: ["London"] },
-];
-
-/** The coach search lists every Sri Lankan district. */
-export const LEC_LOCATION_GROUPS: LocationGroup[] = [
-  {
-    label: "Sri Lanka",
-    options: ["Ampara", "Anuradhapura", "Badulla", "Batticaloa", "Bentota", "Beruwala", "Colombo", "Galle", "Gampaha", "Hambantota", "Hikkaduwa", "Jaffna", "Kalutara", "Kandy", "Kegalle", "Kilinochchi", "Kurunegala", "Mannar", "Matale", "Matara", "Monaragala", "Mullaitivu", "Negombo", "Nuwara Eliya", "Polonnaruwa", "Puttalam", "Ratnapura", "Trincomalee", "Vavuniya"],
-  },
-  { label: "Australia", options: ["Melbourne", "Sydney"] },
-  { label: "United Kingdom", options: ["London"] },
-];
-
-export type Option = [value: string, label: string];
-
-export const FIT_GOALS: Option[] = [
-  ["", "Any goal"],
-  ["lose", "Lose weight"],
-  ["strength", "Build strength"],
-  ["flex", "Get flexible"],
-  ["wedding", "Wedding fitness"],
-  ["stress", "Reduce stress"],
-  ["recover", "Recover from injury"],
-  ["active50", "Stay active after 50"],
-  ["sport", "Train for a sport"],
-];
-
-/** Goal list used when the specialty is Dental care. */
-export const DENTAL_GOALS: Option[] = [
-  ["", "Any goal"],
-  ["whiten", "Teeth whitening"],
-  ["gaps", "Close gaps between teeth"],
-  ["fill", "Tooth fillings"],
-  ["rootcanal", "Root canal (nerve filling)"],
-  ["clean", "Scaling and polishing"],
-  ["painfree", "Fix tooth pain before the big day"],
-  ["veneers", "Veneers and smile makeover"],
-  ["braces", "Braces and aligners"],
-  ["crowns", "Crowns and bridges"],
-  ["checkup", "Dental check-up"],
-];
 
 /** Inner SVG markup for each home tile icon (24x24, stroked). */
 export const TILE_ICONS: Record<string, string> = {
@@ -109,51 +31,36 @@ export type Tile = {
   group: TileGroupKey;
   k: string;
   label: string;
-  space: Exclude<SpaceKey, "home">;
-  /** vendor type preselected in the vendor search */
-  vendorType?: string;
-  /** specialty preselected in the event prep search */
-  spec?: string;
-  /** where the tile links in "list yours" mode */
-  listHref: string;
+  /** vendor_types.key in the database */
+  typeKey: string;
 };
-
-const EL = "#evp-pricing";
 
 export const TILES: Tile[] = [
-  { group: "events", k: "bands", label: "Bands", space: "evp", vendorType: "Band", listHref: EL },
-  { group: "events", k: "soloists", label: "Soloists", space: "evp", vendorType: "Soloist", listHref: EL },
-  { group: "events", k: "djs", label: "DJs", space: "evp", vendorType: "Disc Jockey", listHref: EL },
-  { group: "events", k: "emcees", label: "Emcees", space: "evp", vendorType: "Compere", listHref: EL },
-  { group: "events", k: "dancers", label: "Dancers", space: "evp", vendorType: "Dancer", listHref: EL },
-  { group: "events", k: "photo", label: "Photography", space: "evp", vendorType: "Photographer", listHref: EL },
-  { group: "events", k: "video", label: "Videography", space: "evp", vendorType: "Videographer", listHref: EL },
-  { group: "events", k: "makeup", label: "Makeup artists", space: "evp", vendorType: "Makeup Artist", listHref: EL },
-  { group: "events", k: "cakes", label: "Cake artists", space: "evp", vendorType: "Cake Artist", listHref: EL },
-  { group: "events", k: "florists", label: "Florists", space: "evp", vendorType: "Florist", listHref: EL },
-  { group: "events", k: "caterers", label: "Caterers", space: "evp", vendorType: "Caterer", listHref: EL },
-  { group: "events", k: "sound", label: "Sound and lighting", space: "evp", vendorType: "Sound and Lighting", listHref: EL },
-  { group: "events", k: "wear", label: "Wedding wear", space: "evp", vendorType: "Bridal and Groom Wear", listHref: EL },
-  { group: "events", k: "transport", label: "Transport", space: "evp", vendorType: "Transport", listHref: EL },
-  { group: "events", k: "venues", label: "Venues", space: "evp", listHref: EL },
-  { group: "lifestyle", k: "physical", label: "Physical fitness", space: "fit", spec: "physical", listHref: "#fit-pricing" },
-  { group: "lifestyle", k: "mental", label: "Mental fitness", space: "fit", spec: "mental", listHref: "#fit-pricing" },
-  { group: "lifestyle", k: "skin", label: "Skin care", space: "fit", spec: "skincare", listHref: "#fit-pricing" },
-  { group: "lifestyle", k: "dental", label: "Dental care", space: "fit", spec: "dental", listHref: "#fit-pricing" },
-  { group: "education", k: "academies", label: "Academies", space: "courses", listHref: "#trainers" },
-  { group: "education", k: "coaches", label: "Coaches", space: "lec", listHref: "#lec-pricing" },
+  { group: "events", k: "bands", label: "Bands", typeKey: "band" },
+  { group: "events", k: "soloists", label: "Soloists", typeKey: "soloist" },
+  { group: "events", k: "djs", label: "DJs", typeKey: "dj" },
+  { group: "events", k: "emcees", label: "Emcees", typeKey: "compere" },
+  { group: "events", k: "dancers", label: "Dancers", typeKey: "dancer" },
+  { group: "events", k: "photo", label: "Photography", typeKey: "photographer" },
+  { group: "events", k: "video", label: "Videography", typeKey: "videographer" },
+  { group: "events", k: "makeup", label: "Makeup artists", typeKey: "makeup_artist" },
+  { group: "events", k: "cakes", label: "Cake artists", typeKey: "cake_artist" },
+  { group: "events", k: "florists", label: "Florists", typeKey: "florist" },
+  { group: "events", k: "caterers", label: "Caterers", typeKey: "caterer" },
+  { group: "events", k: "sound", label: "Sound and lighting", typeKey: "sound_lighting" },
+  { group: "events", k: "wear", label: "Wedding wear", typeKey: "bridal_wear" },
+  { group: "events", k: "transport", label: "Transport", typeKey: "transport" },
+  { group: "events", k: "venues", label: "Venues", typeKey: "venue" },
+  { group: "lifestyle", k: "physical", label: "Physical fitness", typeKey: "physical_fitness" },
+  { group: "lifestyle", k: "mental", label: "Mental fitness", typeKey: "mental_fitness" },
+  { group: "lifestyle", k: "skin", label: "Skin care", typeKey: "skin_care" },
+  { group: "lifestyle", k: "dental", label: "Dental care", typeKey: "dental_care" },
+  { group: "education", k: "academies", label: "Academies", typeKey: "academy" },
+  { group: "education", k: "coaches", label: "Coaches", typeKey: "coach" },
 ];
 
-export const TILE_GROUPS: Record<TileGroupKey, { name: string; find: string; list: string; findHref: string; listHref: string; cls: string }> = {
-  events: { name: "Event Services", find: "Find", list: "List yours", findHref: "#eventvendors", listHref: EL, cls: "ev" },
-  lifestyle: { name: "Event Prep", find: "Find", list: "List yours", findHref: "#fitness", listHref: "#fit-pricing", cls: "ls" },
-  education: { name: "Vendor Support", find: "Learn", list: "Teach", findHref: "#courses", listHref: "#trainers", cls: "ed" },
-};
-
-/** Forms that a home tile opens in the pop-up, by space. */
-export const HUB_FORMS: Record<Exclude<SpaceKey, "home">, string> = {
-  evp: "evp-find",
-  fit: "fit-form",
-  courses: "heroForm",
-  lec: "lec-form",
+export const TILE_GROUPS: Record<TileGroupKey, { name: string; find: string; cls: string; category: string }> = {
+  events: { name: "Event Services", find: "Find", cls: "ev", category: "event_services" },
+  lifestyle: { name: "Event Prep", find: "Find", cls: "ls", category: "event_prep" },
+  education: { name: "Vendor Support", find: "Learn", cls: "ed", category: "vendor_support" },
 };

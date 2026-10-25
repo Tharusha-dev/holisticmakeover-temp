@@ -3,7 +3,7 @@ import HashLink from "./HashLink";
 
 /**
  * Site footer. `base` is prefixed to in-page links: empty on the home page, "/" on other pages
- * so the links lead back to the right space on the home page.
+ * so the links lead back to the home page.
  */
 export default function Footer({ base = "" }: { base?: "" | "/" }) {
   return (
@@ -15,39 +15,33 @@ export default function Footer({ base = "" }: { base?: "" | "/" }) {
             <p>Courses, fitness training, coaching and event vendors, all in one place.</p>
           </div>
           <div>
-            <div className="col-title">For academies</div>
+            <div className="col-title">For vendors</div>
             <ul>
               <li>
-                <HashLink base={base} hash="#trainers">List Your Academy</HashLink>
+                <Link href="/join">List your service</Link>
               </li>
               <li>
-                <HashLink base={base} hash="#signin">Sign in</HashLink>
+                <Link href="/join?type=academy">List Your Academy</Link>
               </li>
               <li>
-                <HashLink base={base} hash="#how">How it works</HashLink>
+                <a href="#signin">Vendor sign in</a>
               </li>
             </ul>
           </div>
           <div>
-            <div className="col-title">For learners</div>
+            <div className="col-title">For customers</div>
             <ul>
               <li>
-                <HashLink base={base} hash="#courses">Academy</HashLink>
+                <HashLink base={base} hash="#hm-groups">Find a vendor</HashLink>
               </li>
               <li>
-                <HashLink base={base} hash="#lecturers">Coach</HashLink>
+                <Link href="/search/event_services">Event Services</Link>
               </li>
               <li>
-                <HashLink base={base} hash="#fitness">Event Prep</HashLink>
+                <Link href="/search/event_prep">Event Prep</Link>
               </li>
               <li>
-                <HashLink base={base} hash="#eventvendors">Event Vendor</HashLink>
-              </li>
-              <li>
-                <HashLink base={base} hash="#how">How it works</HashLink>
-              </li>
-              <li>
-                <span style={{ display: "inline-block", padding: "6px 0", fontSize: "0.92rem", color: "var(--soft)" }}>Free for learners and students</span>
+                <Link href="/search/vendor_support">Academies and coaches</Link>
               </li>
             </ul>
           </div>

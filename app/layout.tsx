@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, DM_Sans, Noto_Sans_Sinhala, Noto_Sans_Tamil } from "next/font/google";
 import LangSwitcher from "@/components/i18n/LangSwitcher";
 import "./globals.css";
+import "./app.css";
 
 const bricolage = Bricolage_Grotesque({
   variable: "--font-bricolage",

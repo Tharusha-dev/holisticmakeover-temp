@@ -1,31 +1,25 @@
 import Footer from "@/components/site/Footer";
-import Header from "@/components/site/Header";
-import { HubModal, SignInModal } from "@/components/site/Modals";
+import { HubModal } from "@/components/site/Modals";
+import SiteHeader from "@/components/site/SiteHeader";
 import SiteProvider from "@/components/site/SiteProvider";
-import SpaceBar from "@/components/site/SpaceBar";
-import CoursesSpace from "@/components/spaces/CoursesSpace";
-import EvpSpace from "@/components/spaces/EvpSpace";
-import FitSpace from "@/components/spaces/FitSpace";
 import HomeSpace from "@/components/spaces/HomeSpace";
-import LecSpace from "@/components/spaces/LecSpace";
+import ListingPricing from "@/components/spaces/ListingPricing";
 import Story from "@/components/spaces/Story";
+import { getCatalog } from "@/lib/catalog";
 
-export default function Home() {
+/** Statically rendered: the option lists are cached and refreshed when the admin edits them. */
+export default async function Home() {
+  const catalog = await getCatalog();
   return (
-    <SiteProvider>
-      <Header />
+    <SiteProvider catalog={catalog}>
+      <SiteHeader />
       <main>
-        <SpaceBar />
         <HomeSpace />
-        <CoursesSpace />
-        <FitSpace />
-        <LecSpace />
-        <EvpSpace />
+        <ListingPricing catalog={catalog} />
         <Story />
       </main>
       <Footer />
       <HubModal />
-      <SignInModal />
     </SiteProvider>
   );
 }

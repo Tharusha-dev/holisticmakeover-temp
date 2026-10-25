@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { LAUNCH_DATE } from "@/lib/site-config";
-import { FORMS } from "./forms";
+import SearchForm from "@/components/search/SearchForm";
+import { typeByKey } from "@/lib/catalog-types";
+import { EMPTY_SEARCH } from "@/lib/search-params";
 import { CloseIcon } from "./icons";
 import { useSite } from "./SiteProvider";
 
@@ -12,10 +13,11 @@ function focusFirst(root: HTMLElement | null, selector: string) {
   } catch {}
 }
 
-/** Pop-up opened by a home tile, holding that space's search form in booking mode. */
+/** Pop-up opened by a home tile, holding that type's search form. Submitting opens the results page. */
 export function HubModal() {
-  const { hub, closeHub, notes } = useSite();
+  const { hub, closeHub, catalog } = useSite();
   const body = useRef<HTMLDivElement>(null);
+  const type = typeByKey(catalog, hub?.typeKey);
 
   useEffect(() => {
     if (hub) focusFirst(body.current, "input,select");
@@ -29,7 +31,7 @@ export function HubModal() {
         if (e.target === e.currentTarget) closeHub();
       }}
     >
-      <div className="hsheet tilemode" role="dialog" aria-modal="true" aria-labelledby="hmo-t" data-tile={hub?.k}>
+      <div className="hsheet" role="dialog" aria-modal="true" aria-labelledby="hmo-t" data-tile={hub?.k}>
         <div className="hhead">
           <h2 id="hmo-t">{hub?.title}</h2>
           <button type="button" className="hx" aria-label="Close" onClick={closeHub}>
@@ -40,83 +42,10 @@ export function HubModal() {
           {hub?.sub}
         </p>
         <div className="hbody" ref={body}>
-          {hub?.forms.map((id) => {
-            const F = FORMS[id];
-            return <F key={id} />;
-          })}
+          {hub && type && (
+            <SearchForm key={hub.k} catalog={catalog} category={type.categoryKey} variant="popup" initial={{ ...EMPTY_SEARCH, type: type.key }} onDone={closeHub} />
+          )}
         </div>
-        <div className="hnote" role="status">
-          {notes.hub || ""}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/** Sign in for vendors, event prep providers, academies and coaches. */
-export function SignInModal() {
-  const { signinOpen, closeSignin, notes, setNote } = useSite();
-  const sheet = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (signinOpen) focusFirst(sheet.current, "#sio-id");
-  }, [signinOpen]);
-
-  return (
-    <div
-      className="hmo"
-      id="signin"
-      hidden={!signinOpen}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) closeSignin();
-      }}
-    >
-      <div className="hsheet sgn" role="dialog" aria-modal="true" aria-labelledby="sio-t" ref={sheet}>
-        <div className="hhead">
-          <h2 id="sio-t">Sign in</h2>
-          <button type="button" className="hx" aria-label="Close" onClick={closeSignin}>
-            <CloseIcon />
-          </button>
-        </div>
-        <p className="sgn-sub">For vendors, event prep providers, academies and coaches.</p>
-        <form
-          id="sio-form"
-          noValidate
-          onSubmit={(e) => {
-            e.preventDefault();
-            setNote("signin", "Sign in opens on " + LAUNCH_DATE + ".");
-          }}
-        >
-          <label htmlFor="sio-id">Email or mobile number</label>
-          <input id="sio-id" type="text" autoComplete="username" inputMode="email" />
-          <label htmlFor="sio-pw">Password</label>
-          <input id="sio-pw" type="password" autoComplete="current-password" />
-          <button type="submit" className="go">
-            Sign in
-          </button>
-        </form>
-        <div className="links2">
-          <a
-            href="#sio-forgot"
-            id="sio-forgot"
-            onClick={(e) => {
-              e.preventDefault();
-              setNote("signin", "Password reset opens on " + LAUNCH_DATE + ".");
-            }}
-          >
-            Forgot your password?
-          </a>
-          <span>
-            <span>New here?</span>{" "}
-            <a href="#home-list" id="sio-new" onClick={closeSignin}>
-              List your service
-            </a>
-          </span>
-        </div>
-        <div className="hnote" role="status">
-          {notes.signin || ""}
-        </div>
-        <p className="cn">Customers do not need an account. Search and contact vendors for free.</p>
       </div>
     </div>
   );

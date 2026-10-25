@@ -1,0 +1,417 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { getFreeWindows, logBookClick, submitBookingRequest } from "@/app/actions/public";
+import { CloseIcon } from "@/components/site/icons";
+import { Field } from "@/components/ui/form";
+import Turnstile from "@/components/ui/Turnstile";
+import type { Location } from "@/lib/catalog-types";
+import { OCCASIONS, PRIOR_BOOKINGS } from "@/lib/content";
+import { TURNSTILE_SITE_KEY } from "@/lib/env";
+import { addMonths, colomboTime, colomboToday, formatDate, isDate, minutes } from "@/lib/time";
+import { endOptions, isFullDay, startOptions, type Windows } from "@/lib/windows";
+import DatePicker, { type DayState } from "./DatePicker";
+import DayTimePicker from "./DayTimePicker";
+
+type Props = {
+  vendorId: string;
+  vendorName: string;
+  categoryId: number;
+  disabled?: boolean;
+  eventTypes: string[];
+  locations: Location[];
+  prefill: { date: string; start: string; end: string; loc: string };
+};
+
+/** The profile's booking card. "Request tentative booking" opens the section 7 form in a pop-up. */
+export default function BookingPanel(props: Props) {
+  const { vendorId, vendorName, categoryId, disabled } = props;
+  const [open, setOpen] = useState(false);
+  const [done, setDone] = useState<string | null>(null);
+  const opener = useRef<HTMLButtonElement>(null);
+
+  const close = useCallback(() => {
+    setOpen(false);
+    opener.current?.focus();
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    document.body.style.overflow = "hidden";
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && close();
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = "";
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open, close]);
+
+  return (
+    <>
+      <div className="panel">
+        {done ? (
+          <>
+            <h2>Request sent</h2>
+            <p className="muted">
+              {vendorName} will contact you directly. Your reference is <strong>{done}</strong>; we emailed you a copy.
+            </p>
+          </>
+        ) : (
+          <>
+            <h2>Check availability</h2>
+            <p className="muted">Pick a date and time {vendorName} is free and send a tentative booking request. It is free and does not commit you to anything.</p>
+          </>
+        )}
+        <button
+          ref={opener}
+          type="button"
+          className={done ? "btn-s btn-block" : "btn-p btn-block"}
+          disabled={disabled}
+          aria-haspopup="dialog"
+          onClick={() => {
+            setDone(null);
+            setOpen(true);
+            logBookClick(vendorId, categoryId).catch(() => {});
+          }}
+        >
+          {done ? "Send another request" : "Request tentative booking"}
+        </button>
+        {disabled && <p className="small muted">Booking requests open when the profile is live.</p>}
+      </div>
+
+      {open && (
+        <div className="hmo" onClick={(e) => e.target === e.currentTarget && close()}>
+          <div className="hsheet book-sheet" role="dialog" aria-modal="true" aria-labelledby="bk-t">
+            <div className="hhead">
+              <h2 id="bk-t">{done ? "Request sent" : `Request a tentative booking with ${vendorName}`}</h2>
+              <button type="button" className="hx" aria-label="Close" onClick={close}>
+                <CloseIcon />
+              </button>
+            </div>
+            {done ? (
+              <Confirmation vendorName={vendorName} refNo={done} onClose={close} />
+            ) : (
+              <BookingForm {...props} onDone={setDone} />
+            )}
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+function Confirmation({ vendorName, refNo, onClose }: { vendorName: string; refNo: string; onClose: () => void }) {
+  return (
+    <div className="stack" role="status" style={{ marginTop: 12 }}>
+      <p className="mt0">
+        Your tentative booking request has been sent to {vendorName}, and we emailed you a copy. The vendor will contact you directly to agree the details.
+      </p>
+      <div>
+        <div className="small muted" style={{ marginBottom: 6 }}>
+          Your reference
+        </div>
+        <div className="ref-box">{refNo}</div>
+      </div>
+      <p className="small muted mt0">Nothing is confirmed or paid through eventvendors.lk. Please read the notice on the profile page before you book.</p>
+      <div>
+        <button type="button" className="btn-p" onClick={onClose}>
+          Done
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function BookingForm({ vendorId, vendorName, eventTypes, locations, prefill, onDone }: Props & { onDone: (ref: string) => void }) {
+  const today = useMemo(() => colomboToday(), []);
+  const [month, setMonth] = useState((isDate(prefill.date) && prefill.date >= today ? prefill.date : today).slice(0, 7));
+  const [windows, setWindows] = useState<Record<string, Windows>>({});
+  const [loading, setLoading] = useState(true);
+  const [horizon, setHorizon] = useState(addMonths(today, 24));
+  const [f, setF] = useState({
+    customer_name: "",
+    customer_email: "",
+    customer_phone: "",
+    occasion: "",
+    event_type_choice: "",
+    event_type_other: "",
+    location_id: locations.some((l) => String(l.id) === prefill.loc) ? prefill.loc : "",
+    location_detail: "",
+    date: "",
+    start: "",
+    end: "",
+    special_requirements: "",
+    prior_bookings: "",
+    prior_bookings_count: "",
+  });
+  const [captcha, setCaptcha] = useState("");
+  const [captchaReset, setCaptchaReset] = useState(0);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [formError, setFormError] = useState("");
+  const [sending, setSending] = useState(false);
+  const prefilled = useRef(false);
+  const set = (patch: Partial<typeof f>) => setF((x) => ({ ...x, ...patch }));
+
+  const loadMonth = useCallback(
+    async (m: string) => {
+      setLoading(true);
+      const r = await getFreeWindows(vendorId, m);
+      if (r.ok && r.data) {
+        setHorizon(r.data.horizon);
+        setWindows((w) => ({ ...w, ...Object.fromEntries(r.data!.days.map((d) => [d.day, d.free])) }));
+      }
+      setLoading(false);
+    },
+    [vendorId],
+  );
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    loadMonth(month);
+  }, [month, loadMonth]);
+
+  const nowMinutes = minutes(colomboTime(new Date().toISOString()));
+  const earliestOn = (d: string) => (d === today ? nowMinutes + 1 : 0);
+
+  // carry the date and time from the search once the month's windows are known
+  useEffect(() => {
+    if (prefilled.current || loading || !isDate(prefill.date) || !windows[prefill.date]) return;
+    prefilled.current = true;
+    const w = windows[prefill.date];
+    if (!startOptions(w, earliestOn(prefill.date)).length) return;
+    const okStart = startOptions(w, earliestOn(prefill.date)).includes(prefill.start);
+    const okEnd = okStart && endOptions(w, prefill.start).includes(prefill.end);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setF((x) => ({ ...x, date: prefill.date, start: okStart ? prefill.start : "", end: okEnd ? prefill.end : "" }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading, windows, prefill, today]);
+
+  const dayStates: Record<string, DayState> = {};
+  for (const [d, w] of Object.entries(windows)) {
+    if (d < today || d > horizon) continue;
+    dayStates[d] = !startOptions(w, earliestOn(d)).length ? "blocked" : isFullDay(w) ? "free" : "partial";
+  }
+
+  const eventType = f.event_type_choice === "Other" ? f.event_type_other : f.event_type_choice;
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFormError("");
+    const errs: Record<string, string> = {};
+    if (!f.date) errs.date = "Choose a date.";
+    else if (!f.start) errs.start = "Choose a start time.";
+    else if (!f.end) errs.end = "Choose an end time.";
+    if (!f.customer_name.trim()) errs.customer_name = "Enter your name.";
+    if (!f.customer_email.trim()) errs.customer_email = "Enter your email.";
+    if (!f.customer_phone.trim()) errs.customer_phone = "Enter your phone number.";
+    if (!f.occasion) errs.occasion = "Choose the occasion.";
+    if (!eventType.trim()) errs.event_type = "Choose or type the type of event.";
+    if (!f.location_id) errs.location_id = "Choose the event location.";
+    if (f.prior_bookings === "") errs.prior_bookings = "Please answer this question.";
+    if (TURNSTILE_SITE_KEY && !captcha) errs._ = "Please complete the security check.";
+    setErrors(errs);
+    if (Object.keys(errs).length) {
+      setFormError(errs._ ?? "Please check the highlighted fields.");
+      const first = Object.keys(errs).find((k) => k !== "_");
+      if (first) document.getElementById("f-" + (first === "event_type" ? "b-type" : first))?.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
+    setSending(true);
+    const r = await submitBookingRequest({
+      vendor_id: vendorId,
+      customer_name: f.customer_name,
+      customer_email: f.customer_email,
+      customer_phone: f.customer_phone,
+      occasion: f.occasion,
+      event_type: eventType,
+      location_id: Number(f.location_id),
+      location_detail: f.location_detail,
+      date: f.date,
+      start: f.start,
+      end: f.end,
+      special_requirements: f.special_requirements,
+      prior_bookings: Number(f.prior_bookings),
+      prior_bookings_count: f.prior_bookings === "3" ? Number(f.prior_bookings_count) : undefined,
+      captcha,
+      source_search: Object.fromEntries(Object.entries(prefill).filter(([, v]) => v)),
+    }).catch(() => ({ ok: false as const, error: "We could not send your request. Please try again.", fields: undefined }));
+    setSending(false);
+    if (r.ok) return onDone(r.ref);
+    setErrors(r.fields ?? {});
+    setFormError(r.error);
+    setCaptcha("");
+    setCaptchaReset((n) => n + 1);
+    // the vendor's calendar may have changed: reload the month and clear the stale time
+    if (r.fields?.start || r.fields?.date) {
+      set({ start: "", end: "" });
+      loadMonth(f.date.slice(0, 7) || month);
+    }
+  };
+
+  const groups = [...new Set(locations.map((l) => l.country))];
+
+  return (
+    <form className="fm" noValidate onSubmit={submit} style={{ marginTop: 12 }}>
+      <section>
+        <h3 style={{ fontSize: "1.02rem", margin: "0 0 4px" }}>1. When</h3>
+        <p className="small muted mt0">Dates with no free time are crossed out. A yellow line means part of the day is taken. All times are Sri Lanka time.</p>
+        <div className="book-grid">
+          <div className={"fl" + (errors.date ? " has-err" : "")} id="f-date">
+            <span className="lbl">
+              Date<span className="req">*</span>
+            </span>
+            <DatePicker
+              month={month}
+              value={f.date}
+              days={dayStates}
+              loading={loading}
+              canPrev={month > today.slice(0, 7)}
+              canNext={month < horizon.slice(0, 7)}
+              onMonth={(d) => setMonth(addMonths(month + "-01", d).slice(0, 7))}
+              onPick={(d) => {
+                set({ date: d, start: "", end: "" });
+                setErrors((x) => ({ ...x, date: "", start: "", end: "" }));
+              }}
+            />
+            {errors.date && <p className="err">{errors.date}</p>}
+          </div>
+          <div>
+            {f.date ? (
+              <>
+                <p className="mt0" style={{ fontWeight: 700 }}>
+                  {formatDate(f.date, true)}
+                </p>
+                <DayTimePicker
+                  windows={windows[f.date] ?? []}
+                  earliest={earliestOn(f.date)}
+                  start={f.start}
+                  end={f.end}
+                  errors={{ start: errors.start, end: errors.end }}
+                  onStart={(t) => {
+                    set({ start: t, end: "" });
+                    setErrors((x) => ({ ...x, start: "" }));
+                  }}
+                  onEnd={(t) => {
+                    set({ end: t });
+                    setErrors((x) => ({ ...x, end: "" }));
+                  }}
+                />
+              </>
+            ) : (
+              <div className="dtp-empty">Choose a date to see the times {vendorName} is free.</div>
+            )}
+          </div>
+        </div>
+      </section>
+
+      <section className="book-sec fm">
+        <h3>2. Your details</h3>
+        <div className="fm-row">
+          <Field id="customer_name" label="Your name" required error={errors.customer_name}>
+            <input id="customer_name" type="text" autoComplete="name" value={f.customer_name} onChange={(e) => set({ customer_name: e.target.value })} />
+          </Field>
+          <Field id="customer_phone" label="Phone" required error={errors.customer_phone}>
+            <input id="customer_phone" type="tel" autoComplete="tel" placeholder="07X XXX XXXX" value={f.customer_phone} onChange={(e) => set({ customer_phone: e.target.value })} />
+          </Field>
+        </div>
+        <Field id="customer_email" label="Email" required hint="We send you a copy of your request." error={errors.customer_email}>
+          <input id="customer_email" type="email" autoComplete="email" value={f.customer_email} onChange={(e) => set({ customer_email: e.target.value })} />
+        </Field>
+      </section>
+
+      <section className="book-sec fm">
+        <h3>3. Your event</h3>
+        <div className="fm-row">
+          <Field id="occasion" label="Occasion" required error={errors.occasion}>
+            <select id="occasion" value={f.occasion} onChange={(e) => set({ occasion: e.target.value })}>
+              <option value="">Choose</option>
+              {OCCASIONS.map((o) => (
+                <option key={o}>{o}</option>
+              ))}
+            </select>
+          </Field>
+          <Field id="b-type" label="Type of event" required error={errors.event_type}>
+            <select id="b-type" value={f.event_type_choice} onChange={(e) => set({ event_type_choice: e.target.value })}>
+              <option value="">Choose</option>
+              {eventTypes.map((o) => (
+                <option key={o}>{o}</option>
+              ))}
+            </select>
+            {f.event_type_choice === "Other" && (
+              <input
+                type="text"
+                aria-label="Type of event"
+                placeholder="For example, a private party"
+                value={f.event_type_other}
+                maxLength={120}
+                onChange={(e) => set({ event_type_other: e.target.value })}
+              />
+            )}
+          </Field>
+        </div>
+        <div className="fm-row">
+          <Field id="location_id" label="Event location" required error={errors.location_id}>
+            <select id="location_id" value={f.location_id} onChange={(e) => set({ location_id: e.target.value })}>
+              <option value="">Choose a district or city</option>
+              {groups.map((g) => (
+                <optgroup key={g} label={g}>
+                  {locations
+                    .filter((l) => l.country === g)
+                    .map((l) => (
+                      <option key={l.id} value={l.id}>
+                        {l.name}
+                      </option>
+                    ))}
+                </optgroup>
+              ))}
+            </select>
+          </Field>
+          <Field id="location_detail" label="Venue or address" hint="Optional" error={errors.location_detail}>
+            <input id="location_detail" type="text" value={f.location_detail} maxLength={300} onChange={(e) => set({ location_detail: e.target.value })} />
+          </Field>
+        </div>
+        <Field id="special_requirements" label="Special requirements" hint={`Optional. ${f.special_requirements.length} / 2,000`} error={errors.special_requirements}>
+          <textarea id="special_requirements" maxLength={2000} rows={4} value={f.special_requirements} onChange={(e) => set({ special_requirements: e.target.value })} />
+        </Field>
+        <div className="fm-row">
+          <Field id="prior_bookings" label="Booked this vendor before?" required error={errors.prior_bookings}>
+            <select id="prior_bookings" value={f.prior_bookings} onChange={(e) => set({ prior_bookings: e.target.value })}>
+              <option value="">Choose</option>
+              {PRIOR_BOOKINGS.map((o, i) => (
+                <option key={o} value={i}>
+                  {o}
+                </option>
+              ))}
+            </select>
+          </Field>
+          {f.prior_bookings === "3" && (
+            <Field id="prior_bookings_count" label="How many times?" required hint="4 or more" error={errors.prior_bookings_count}>
+              <input
+                id="prior_bookings_count"
+                type="number"
+                min={4}
+                max={999}
+                inputMode="numeric"
+                value={f.prior_bookings_count}
+                onChange={(e) => set({ prior_bookings_count: e.target.value })}
+              />
+            </Field>
+          )}
+        </div>
+      </section>
+
+      <div className="book-foot">
+        <Turnstile onToken={setCaptcha} resetKey={captchaReset} />
+        {formError && (
+          <div className="alert err" role="alert">
+            {formError}
+          </div>
+        )}
+        <button type="submit" className="btn-p btn-block" disabled={sending}>
+          {sending ? "Sending…" : f.date && f.start && f.end ? `Request ${formatDate(f.date)}, ${f.start} to ${f.end}` : "Request tentative booking"}
+        </button>
+        <p className="small muted mt0">Not a confirmed booking, and no payment is taken. Your details go only to {vendorName} and the eventvendors.lk admin.</p>
+      </div>
+    </form>
+  );
+}

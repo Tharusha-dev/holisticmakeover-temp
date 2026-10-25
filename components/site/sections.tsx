@@ -28,23 +28,9 @@ type Plan = {
   button: [href: string, label: string];
 };
 
-const PREMIUM_PER = (
-  <>
-    Covers your first 6 months, then LKR 6,000 per 6 months
-    <br />
-    Price may vary by location
-  </>
-);
-
-const PREMIUM_PRICE = (
-  <>
-    <span>From</span> LKR&nbsp;30,000 <span>one time</span>
-  </>
-);
-
-function PlanCard({ plan, premium }: { plan: Plan; premium?: boolean }) {
+function PlanCard({ plan }: { plan: Plan }) {
   return (
-    <div className={premium ? "plan prem" : "plan"}>
+    <div className="plan prem">
       <div className="tag">{plan.tag}</div>
       <div className="price">{plan.price}</div>
       <div className="per">{plan.per}</div>
@@ -63,7 +49,7 @@ function PlanCard({ plan, premium }: { plan: Plan; premium?: boolean }) {
   );
 }
 
-/** Pricing for a space: a standard plan (given) and the shared premium plan with video. */
+/** Pricing for a kind of listing: one listing plan, no video option, no commission. */
 export function Pricing({
   id,
   eyebrow,
@@ -78,7 +64,7 @@ export function Pricing({
   eyebrow: string;
   title: string;
   lead: string;
-  founding: string;
+  founding?: string;
   standard: Omit<Plan, "tag" | "button">;
   button: [href: string, label: string];
   note: [strong: string, text: string];
@@ -89,19 +75,9 @@ export function Pricing({
         <Eyebrow>{eyebrow}</Eyebrow>
         <h2 className="title">{title}</h2>
         <p className="lead">{lead}</p>
-        <span className="founding">{founding}</span>
-        <div className="plans">
-          <PlanCard plan={{ ...standard, tag: "Standard plan", button }} />
-          <PlanCard
-            premium
-            plan={{
-              tag: "Premium plan, with video",
-              price: PREMIUM_PRICE,
-              per: PREMIUM_PER,
-              items: ["Everything in the Standard plan", "A video to showcase your profile"],
-              button,
-            }}
-          />
+        {founding && <span className="founding">{founding}</span>}
+        <div className="plans" style={{ gridTemplateColumns: "minmax(0,1fr)", maxWidth: 460 }}>
+          <PlanCard plan={{ ...standard, tag: "Listing plan", button }} />
         </div>
         <p className="learner-note">
           <strong>{note[0]}</strong>
@@ -112,15 +88,15 @@ export function Pricing({
   );
 }
 
-/** The usual paid standard plan shared by vendors, trainers and coaches. */
-export function paidStandard(items: string[]): Omit<Plan, "tag" | "button"> {
+/** The paid listing plan shared by vendors, trainers and coaches. */
+export function paidStandard(amount: string, items: string[]): Omit<Plan, "tag" | "button"> {
   return {
     price: (
       <>
-        LKR&nbsp;6,000 <span>per 6 months</span>
+        {amount} <span>per 6 months</span>
       </>
     ),
-    per: "That is just LKR 1,000 a month, billed every 6 months",
+    per: "Billed every 6 months. This is the listing fee only; no commission is taken from your bookings.",
     items,
   };
 }

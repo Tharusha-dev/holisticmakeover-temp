@@ -1,0 +1,93 @@
+import { z } from "zod";
+import { OCCASIONS } from "./content";
+
+/** Zod schemas shared by the forms and the server actions. */
+
+const trimmed = (min: number, max: number, what: string) =>
+  z.string().trim().min(min, `${what} is too short.`).max(max, `${what} is too long.`);
+
+export const phoneSchema = z
+  .string()
+  .trim()
+  .transform((s) => s.replace(/[\s()-]/g, ""))
+  .pipe(z.string().regex(/^(\+?\d{9,15}|0\d{9})$/, "Enter a Sri Lankan or international phone number."));
+
+export const emailSchema = z.string().trim().toLowerCase().pipe(z.email("Enter a valid email address.").max(254));
+
+export const passwordSchema = z
+  .string()
+  .min(8, "Use at least 8 characters.")
+  .max(72, "Use at most 72 characters.")
+  .regex(/[A-Za-z]/, "Include at least one letter.")
+  .regex(/\d/, "Include at least one number.");
+
+export const signupDetailsSchema = z.object({
+  name: trimmed(2, 120, "Name"),
+  email: emailSchema,
+  phone: phoneSchema,
+});
+
+export const urlSchema = z
+  .string()
+  .trim()
+  .max(300)
+  .refine((s) => s === "" || /^https?:\/\/[^\s]+\.[^\s]+$/i.test(s), "Enter a full link starting with https://");
+
+export const profileSchema = z.object({
+  display_name: trimmed(2, 120, "Display name").optional(),
+  phone: phoneSchema.optional(),
+  bio: z.string().trim().max(5000, "Keep the summary under 5,000 characters.").optional(),
+  gender: z.enum(["", "female", "male"]).optional(),
+  links: z.record(z.string(), urlSchema).optional(),
+  location_ids: z.array(z.number().int().positive()).max(40).optional(),
+  language_ids: z.array(z.number().int().positive()).max(10).optional(),
+  attrs: z.record(z.string(), z.array(z.string().regex(/^[a-z0-9_]+$/)).max(40)).optional(),
+});
+export type ProfileInput = z.infer<typeof profileSchema>;
+
+const hhmm = z.string().regex(/^([01]\d|2[0-3]):(00|30)$/, "Choose a time on the half hour.");
+const hhmmEnd = z.string().regex(/^(([01]\d|2[0-3]):(00|30)|24:00)$/, "Choose a time on the half hour.");
+export const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Choose a date.");
+
+export const slotSchema = z.tuple([hhmm, hhmmEnd]).refine(([s, e]) => e === "24:00" || e > s, "The end must be after the start.");
+
+export const bookingSchema = z
+  .object({
+    vendor_id: z.uuid(),
+    customer_name: trimmed(2, 120, "Your name"),
+    customer_email: emailSchema,
+    customer_phone: phoneSchema,
+    occasion: z.enum(OCCASIONS as [string, ...string[]], "Choose the occasion."),
+    event_type: trimmed(2, 120, "Type of event"),
+    location_id: z.coerce.number().int().positive("Choose the event location."),
+    location_detail: z.string().trim().max(300, "Keep the venue or address under 300 characters.").default(""),
+    date: dateSchema,
+    start: hhmm,
+    end: hhmmEnd,
+    special_requirements: z.string().trim().max(2000, "Keep special requirements under 2,000 characters.").default(""),
+    prior_bookings: z.coerce.number().int().min(0).max(3),
+    prior_bookings_count: z.coerce.number().int().optional(),
+    captcha: z.string().max(4096).default(""),
+    source_search: z.record(z.string(), z.string()).optional(),
+  })
+  .refine((b) => b.end === "24:00" || b.end > b.start, { message: "The end time must be after the start time.", path: ["end"] })
+  .refine((b) => b.prior_bookings !== 3 || (b.prior_bookings_count ?? 0) >= 4, {
+    message: "Enter how many times (4 or more).",
+    path: ["prior_bookings_count"],
+  });
+export type BookingInput = z.input<typeof bookingSchema>;
+
+/** First readable message from a failed parse. */
+export function firstIssue(e: z.ZodError) {
+  return e.issues[0]?.message ?? "Please check the form.";
+}
+
+/** Field → message map for inline errors. */
+export function fieldIssues(e: z.ZodError) {
+  const out: Record<string, string> = {};
+  for (const i of e.issues) {
+    const k = String(i.path[0] ?? "_");
+    out[k] ??= i.message;
+  }
+  return out;
+}

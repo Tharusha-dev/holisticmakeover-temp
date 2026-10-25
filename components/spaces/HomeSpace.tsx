@@ -3,13 +3,14 @@ import { Ambassadors } from "@/components/site/sections";
 import { Space } from "@/components/site/Visibility";
 
 const FAQ: [q: string, a: string][] = [
-  ["How do I find event vendors in Sri Lanka?", "Choose a vendor type, add your event date and district, and search. Open a profile to see the work and details of each vendor, then contact the vendor directly."],
-  ["Does it cost anything to contact a vendor?", "No. Couples and planners search for free and contact vendors directly. There is no booking fee from eventvendors.lk."],
+  ["How do I find event vendors in Sri Lanka?", "Choose a vendor type, add your event date and district, and search. You only see vendors who are free at that time. Open a profile to see their work, then send a tentative booking request and the vendor contacts you directly."],
+  ["Does it cost anything to contact a vendor?", "No. Couples and planners search and send tentative booking requests for free. There is no booking fee from eventvendors.lk; you agree the details and pay the vendor directly."],
   ["Can I find a fitness trainer for my wedding?", "Yes. Open Event Prep, choose what you want to be fit for, and search by district or online."],
   ["Who can list on eventvendors.lk?", "Every kind of event vendor, from event planners, bands, soloists and DJs to photographers, decorators, caterers and venues. Event prep providers such as physical and mental fitness, skin care and dental care, and academies and coaches for vendors, can list too."],
   ["Does eventvendors.lk take a commission?", "No. Clients agree the details and pay you directly, so what you earn is yours."],
   ["Are prices shown on listings?", "No. No price is shown on a listing and there are no price filters, so you agree the details with each client yourself."],
-  ["Who is Education for?", "Education is for event vendors and for people who wish to become event vendors. It is not for couples or event planners to learn from."],
+  ["Who is Vendor Support for?", "Academies and coaches are for event vendors and for people who wish to become event vendors. It is not for couples or event planners to learn from."],
+  ["What does Verified mean?", "Every new listing starts Unverified. The eventvendors.lk team checks a vendor and then marks them Verified. Unverified vendors can still be booked; check their work before you book."],
   ["When does eventvendors.lk open?", "Search and listing open on 28 October 2026."],
 ];
 
@@ -24,6 +25,9 @@ export default function HomeSpace() {
           </h1>
         </section>
         <HomeGroups />
+      </div>
+      <Ambassadors id="home-ambassadors" />
+      <div className="wrap">
         <section className="faq">
           <div className="heb">Questions</div>
           <h2>Questions, answered</h2>
@@ -35,7 +39,6 @@ export default function HomeSpace() {
           ))}
         </section>
       </div>
-      <Ambassadors id="home-ambassadors" />
     </Space>
   );
 }

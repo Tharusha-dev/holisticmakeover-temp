@@ -147,6 +147,19 @@ export default function PrivacyPolicyPage() {
         practices a Vendor shares with you directly.
       </p>
 
+      <h3>G3a. Tentative Booking Requests</h3>
+      <p>
+        When you send a tentative booking request, we store the details you enter in the request form: your name, email address and phone number, the occasion and type of event, the event
+        location and venue or address, the date and time, any special requirements, and whether you have booked the Vendor before, together with the date and filters of the search you came
+        from. These details are visible only to the Vendor you wrote to and to the Platform administrator, and are sent by email to that Vendor, to the administrator&apos;s notification
+        addresses, and to you as a copy. Vendors&apos; email addresses and phone numbers are not shown publicly; contact happens through the booking request.
+      </p>
+      <p>
+        To protect the Platform from abuse, we record a one-way hash of your IP address (never the address itself) with each request, apply rate limits, and use a security check (Cloudflare
+        Turnstile). We also record anonymous usage events, such as profile views, searches and clicks on &quot;Request tentative booking&quot;, to produce aggregate statistics; these are not
+        linked to your name. No payment is taken through the Platform for a booking.
+      </p>
+
       <h3>G4. Reviews You Submit</h3>
       <p>
         If you submit a review or rating after an engagement with a Vendor, this may be displayed publicly on the Vendor&apos;s profile, associated with your name or a display name of your
