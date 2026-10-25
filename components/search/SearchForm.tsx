@@ -196,6 +196,15 @@ export default function SearchForm({ catalog, category, initial, variant, onDone
         </Cell>
       )}
 
+      {!popup && (category === "event_services" || category === "event_prep") && (
+        <div className="f-group">
+          <label className="f-opt">
+            <input type="checkbox" checked={s.discount} onChange={(e) => set({ discount: e.target.checked })} />
+            Member discount vendors only
+          </label>
+        </div>
+      )}
+
       {isAcademy && !popup && (
         <div className="f-group">
           <label className="f-opt">

@@ -3,12 +3,15 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { after } from "next/server";
 import { Suspense } from "react";
+import FlashBanner from "@/components/flash/FlashBanner";
 import SearchForm from "@/components/search/SearchForm";
 import FilterToggle from "@/components/search/FilterToggle";
 import { initials, VerifiedBadge } from "@/components/ui/badges";
 import { getCatalog } from "@/lib/catalog";
 import { categoryByKey, isCategoryKey, typeByKey, typesIn } from "@/lib/catalog-types";
 import { CATEGORY_SLUG_HELP } from "@/lib/content";
+import { pct } from "@/lib/discount-labels";
+import { getLiveFlash } from "@/lib/flash";
 import { imageUrl } from "@/lib/image-url";
 import { analyticsSessionId, logEvent } from "@/lib/request";
 import { buildSearch, parseSearch, usedFilters, type SearchState } from "@/lib/search-params";
@@ -58,8 +61,11 @@ async function Results({ params, searchParams }: PageProps<"/search/[category]">
     language: state.lang || null,
     gender: state.gender || null,
     verified_only: state.verified,
+    flash: state.flash,
+    discount: state.discount,
     attrs,
   };
+  const flashLive = (await getLiveFlash()).some((o) => o.groups.includes(category));
 
   const { data, error } = await createAnonClient().rpc("search_vendors", {
     p_category: category,
@@ -125,6 +131,17 @@ async function Results({ params, searchParams }: PageProps<"/search/[category]">
         </FilterToggle>
 
         <section aria-live="polite">
+          <FlashBanner category={category} />
+          {(flashLive || state.flash) && (
+            <nav className="pill-row" aria-label="Flash offer">
+              <Link href={`/search/${category}?${buildSearch({ ...state, flash: false, page: 1 })}`} aria-current={!state.flash ? "page" : undefined}>
+                All vendors
+              </Link>
+              <Link href={`/search/${category}?${buildSearch({ ...state, flash: true, page: 1 })}`} aria-current={state.flash ? "page" : undefined}>
+                Flash offer vendors
+              </Link>
+            </nav>
+          )}
           <div className="res-top">
             <div className="res-count">
               {total === 1 ? "1 result" : `${total} results`}
@@ -176,13 +193,25 @@ async function Results({ params, searchParams }: PageProps<"/search/[category]">
   );
 }
 
-type Row = { id: string; username: string; display_name: string; type_name: string; verified: boolean; profile_image_id: string | null; locations: string[]; languages: string[]; highlights: string[] };
+type Row = {
+  id: string;
+  username: string;
+  display_name: string;
+  type_name: string;
+  verified: boolean;
+  profile_image_id: string | null;
+  locations: string[];
+  languages: string[];
+  highlights: string[];
+  flash_pct: number | null;
+};
 
 function ResultCard({ row, href }: { row: Row; href: string }) {
   const img = imageUrl(row.profile_image_id, "thumbnail");
   return (
     <Link className="card" href={href}>
-      <div className="card-top">
+      {row.flash_pct != null && <span className="badge f-flash flash-tag">Flash offer: {pct(Number(row.flash_pct))} off</span>}
+      <div className="card-top" style={row.flash_pct != null ? { marginTop: 22 } : undefined}>
         <div className="avatar">
           {img ? (
             // eslint-disable-next-line @next/next/no-img-element

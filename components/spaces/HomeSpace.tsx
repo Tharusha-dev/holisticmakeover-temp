@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+import FlashBanner from "@/components/flash/FlashBanner";
 import HomeGroups from "@/components/site/HomeGroups";
 import { Ambassadors } from "@/components/site/sections";
 import { Space } from "@/components/site/Visibility";
@@ -24,6 +26,9 @@ export default function HomeSpace() {
             <span className="h1l">or become one.</span>
           </h1>
         </section>
+        <Suspense fallback={null}>
+          <FlashBanner />
+        </Suspense>
         <HomeGroups />
       </div>
       <Ambassadors id="home-ambassadors" />

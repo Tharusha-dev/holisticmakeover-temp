@@ -11,6 +11,10 @@ export type SearchState = {
   lang: string;
   gender: string;
   verified: boolean;
+  /** only vendors in a live flash offer */
+  flash: boolean;
+  /** only Loyalty Partners giving member discounts */
+  discount: boolean;
   date: string;
   start: string;
   end: string;
@@ -18,7 +22,7 @@ export type SearchState = {
   page: number;
 };
 
-export const EMPTY_SEARCH: SearchState = { type: "", q: "", loc: "", lang: "", gender: "", verified: false, date: "", start: "", end: "", attrs: {}, page: 1 };
+export const EMPTY_SEARCH: SearchState = { type: "", q: "", loc: "", lang: "", gender: "", verified: false, flash: false, discount: false, date: "", start: "", end: "", attrs: {}, page: 1 };
 
 type Params = Record<string, string | string[] | undefined>;
 
@@ -40,6 +44,8 @@ export function parseSearch(sp: Params): SearchState {
     lang: one(sp.lang).slice(0, 5),
     gender: ["female", "male"].includes(one(sp.gender)) ? one(sp.gender) : "",
     verified: one(sp.verified) === "1",
+    flash: one(sp.flash) === "1",
+    discount: one(sp.discount) === "1",
     date: /^\d{4}-\d{2}-\d{2}$/.test(one(sp.date)) ? one(sp.date) : "",
     start: /^\d{2}:\d{2}$/.test(one(sp.start)) ? one(sp.start) : "",
     end: /^\d{2}:\d{2}$/.test(one(sp.end)) ? one(sp.end) : "",
@@ -56,6 +62,8 @@ export function buildSearch(s: Partial<SearchState>) {
   if (s.lang) p.set("lang", s.lang);
   if (s.gender) p.set("gender", s.gender);
   if (s.verified) p.set("verified", "1");
+  if (s.flash) p.set("flash", "1");
+  if (s.discount) p.set("discount", "1");
   if (s.date) p.set("date", s.date);
   if (s.date && s.start) p.set("start", s.start);
   if (s.date && s.end) p.set("end", s.end);
@@ -73,6 +81,8 @@ export function usedFilters(s: SearchState) {
   if (s.lang) f.language = s.lang;
   if (s.gender) f.gender = s.gender;
   if (s.verified) f.verified_only = true;
+  if (s.flash) f.flash = true;
+  if (s.discount) f.discount = true;
   if (s.date) f.date = s.date;
   if (s.start) f.time = `${s.start}-${s.end}`;
   for (const [k, v] of Object.entries(s.attrs)) f[k] = v;
