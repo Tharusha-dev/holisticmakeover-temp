@@ -79,7 +79,12 @@ supabase start                          # a local stack with every migration app
 pnpm test:e2e                           # builds the app, runs it on :3200 against the local stack
 pnpm test:e2e --project=admin           # Playwright options pass through
 pnpm test:e2e:report                    # the HTML report of the last run
+
+# against the hosted project in .env.local, with real accounts, watching the browser
+E2E_SLOWMO=200 pnpm test:e2e:remote --headed
 ```
+
+The remote run creates real auth accounts (admin, vendors) on `@e2e.eventvendors.test`, real bookings, flash offers and Cloudflare image uploads, and removes all of them (and restores the settings) at the end; while it runs, the "E2E" vendors and the "E2E Live Flash" offer are visible on the site. Audit log rows from the run stay, as the log is append-only.
 
 The suite seeds its own users and data (emails on `@e2e.eventvendors.test`, names starting "E2E"), sets the discount values it needs, and at the end restores the settings and deletes everything it created. `scripts/e2e-local.sh` points the app and the tests at the local stack, so `.env.local` (the hosted project) is never written to. Emails are logged, not sent, and the captcha is off for the run. `E2E_DEV=1` uses `next dev` instead of a production build, `E2E_KEEP_DATA=1` keeps the seeded data for inspection, and `E2E_BASE_URL` tests a server that is already running.
 
