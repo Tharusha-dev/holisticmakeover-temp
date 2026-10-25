@@ -5,14 +5,15 @@ import { z } from "zod";
 import { ActionError, check, requireAdmin, run, type ActionResult } from "@/lib/auth";
 import { sendBookingEmails } from "@/lib/bookings";
 import { CATALOG_TAG, getCatalog } from "@/lib/catalog";
-import { formatLkr, typeById } from "@/lib/catalog-types";
+import { formatLkr, typeById, typeByKey, videoAddon } from "@/lib/catalog-types";
 import { deliverEmail, sendEmail, sendLinkEmail } from "@/lib/email/send";
 import { LINK_TEMPLATES, type TemplateName } from "@/lib/email/templates";
 import { confirmUrl } from "@/lib/links";
 import { nextPeriod } from "@/lib/payments";
 import { createServiceClient } from "@/lib/supabase/server";
 import { formatDay, isDate, toInstant } from "@/lib/time";
-import { emailSchema, firstIssue, phoneSchema } from "@/lib/validation";
+import { ADMIN_EMAIL } from "@/lib/server-env";
+import { emailSchema, firstIssue, phoneSchema, signupDetailsSchema } from "@/lib/validation";
 import { checkUsernameFor } from "@/lib/username-server";
 import { refreshVendor } from "@/lib/vendors";
 
@@ -340,5 +341,167 @@ export async function adminDeleteOption(table: "attribute_options" | "locations"
     }
     updateTag(CATALOG_TAG);
     return { ok: true, message: "Deleted." };
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Register a new vendor (the sign-up funnel without payment, ending with an invite link)
+// ---------------------------------------------------------------------------
+
+type NewVendorInput = { typeKey: string; name: string; username: string; email: string; phone: string };
+
+async function checkNewVendor(input: NewVendorInput) {
+  const catalog = await getCatalog();
+  const type = typeByKey(catalog, input.typeKey);
+  if (!type) throw new ActionError("Choose what the vendor offers.");
+  const parsed = signupDetailsSchema.safeParse(input);
+  if (!parsed.success) throw new ActionError(firstIssue(parsed.error));
+  const handle = await checkUsernameFor(String(input.username ?? ""));
+  if (handle.problem) return { problem: { ok: false as const, error: handle.problem, fields: { username: handle.problem } } };
+  const svc = createServiceClient();
+  const { data: taken } = await svc.from("vendors").select("id").eq("email", parsed.data.email).maybeSingle();
+  if (taken || (ADMIN_EMAIL && parsed.data.email === ADMIN_EMAIL)) return { problem: { ok: false as const, error: "EMAIL_EXISTS" } };
+  return { catalog, type, details: parsed.data, username: handle.username };
+}
+
+/** The details step of Admin › Register new vendor: same checks as sign-up, nothing saved yet. */
+export async function adminCheckNewVendor(input: NewVendorInput): Promise<ActionResult> {
+  return run(async () => {
+    await requireAdmin();
+    const c = await checkNewVendor(input);
+    return "problem" in c ? c.problem! : { ok: true };
+  });
+}
+
+/**
+ * Creates the vendor (Unverified, first listing period included, optional profile video) and emails
+ * an invite link; the vendor sets a password and lands in the dashboard to complete the profile.
+ */
+export async function adminRegisterVendor(input: NewVendorInput & { video?: boolean }): Promise<ActionResult<{ id: string; email: string }>> {
+  return run(async () => {
+    const { user } = await requireAdmin();
+    const c = await checkNewVendor(input);
+    if ("problem" in c) return c.problem!;
+    const { catalog, type, details, username } = c;
+    const plan = catalog.plans.find((p) => p.id === type.planId)!;
+    const svc = createServiceClient();
+
+    const { data: link, error: linkErr } = await svc.auth.admin.generateLink({ type: "invite", email: details.email, options: { data: { name: details.name } } });
+    if (linkErr || !link.user) {
+      if (linkErr?.code === "email_exists" || linkErr?.code === "user_already_exists") return { ok: false, error: "EMAIL_EXISTS" };
+      throw linkErr ?? new Error("generateLink returned no user");
+    }
+    const id = link.user.id;
+    const period = nextPeriod(null, plan.periodMonths);
+    const { error: vErr } = await svc.from("vendors").insert({
+      id,
+      vendor_type_id: type.id,
+      username,
+      display_name: details.name,
+      email: details.email,
+      phone: details.phone,
+      plan_id: plan.id,
+      listing_paid_until: period.end,
+      created_by_admin: true,
+      invited_at: new Date().toISOString(),
+    });
+    if (vErr) {
+      await svc.auth.admin.deleteUser(id);
+      if (vErr.code === "23505" && vErr.message.includes("username")) return { ok: false, error: "That username is taken.", fields: { username: "That username is taken." } };
+      throw vErr;
+    }
+    check(
+      await svc.from("payments").insert({
+        vendor_id: id,
+        plan_id: plan.id,
+        amount_lkr: 0,
+        provider: "manual",
+        status: "succeeded",
+        period_start: period.start,
+        period_end: period.end,
+        note: "Registered by the admin: first period included",
+        created_by: user.id,
+      }),
+    );
+    const addon = input.video ? videoAddon(catalog) : undefined;
+    if (addon) {
+      const { data: vp } = await svc
+        .from("payments")
+        .insert({ vendor_id: id, plan_id: addon.id, purpose: "profile_video", amount_lkr: 0, provider: "manual", status: "succeeded", note: "Included by the admin", created_by: user.id })
+        .select("id")
+        .single();
+      await svc.from("profile_videos").insert({ vendor_id: id, payment_id: vp?.id ?? null, source: "admin", amount_lkr: 0 });
+    }
+
+    await sendLinkEmail({
+      to: details.email,
+      template: "admin_invite",
+      vendorId: id,
+      data: { name: details.name, type: type.name, url: confirmUrl(link.properties.hashed_token, "invite", "/reset-password?invite=1") },
+    }).catch((e) => console.error("invite", id, e));
+    return { ok: true, data: { id, email: details.email }, message: "Invite sent." };
+  });
+}
+
+/** A new invite link for a vendor the admin registered who has not set a password yet. */
+export async function adminResendInvite(vendorId: string): Promise<ActionResult> {
+  return run(async () => {
+    const { v } = await vendorRow(vendorId);
+    const { data, error } = await createServiceClient().auth.admin.generateLink({ type: "magiclink", email: v.email });
+    if (error || !data.properties?.hashed_token) throw new ActionError(error?.message ?? "Could not create the link.");
+    const catalog = await getCatalog();
+    await sendLinkEmail({
+      to: v.email,
+      template: "admin_invite",
+      vendorId: v.id,
+      data: { name: v.display_name, type: typeById(catalog, v.vendor_type_id)?.name ?? "vendor", url: confirmUrl(data.properties.hashed_token, "magiclink", "/reset-password?invite=1") },
+    });
+    check(await createServiceClient().from("vendors").update({ invited_at: new Date().toISOString() }).eq("id", v.id));
+    return { ok: true, message: "A new invite link was sent to " + v.email + "." };
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Plans and payments, profile videos
+// ---------------------------------------------------------------------------
+
+const planInput = z
+  .object({
+    id: z.coerce.number().int().positive(),
+    amount: z.coerce.number().int("Use whole rupees.").min(0).max(10_000_000),
+    period: z.coerce.number().int().min(1).max(60),
+    promoAmount: z.preprocess((v) => (v === "" || v == null ? null : v), z.coerce.number().int("Use whole rupees.").min(0).max(10_000_000).nullable()),
+    promoUntil: z.preprocess((v) => (v === "" || v == null ? null : v), z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable()),
+  })
+  .refine((p) => (p.promoAmount === null) === (p.promoUntil === null), { message: "Enter both the promotional price and the date it ends, or neither." });
+
+export async function adminSavePlan(input: z.input<typeof planInput>): Promise<ActionResult> {
+  return run(async () => {
+    const { sb } = await requireAdmin();
+    const parsed = planInput.safeParse(input);
+    if (!parsed.success) throw new ActionError(firstIssue(parsed.error));
+    const p = parsed.data;
+    check(
+      await sb
+        .from("price_plans")
+        .update({ amount_lkr: p.amount, period_months: p.period, promo_amount_lkr: p.promoAmount, promo_until: p.promoUntil })
+        .eq("id", p.id),
+    );
+    updateTag(CATALOG_TAG);
+    return { ok: true, message: "Plan saved." };
+  });
+}
+
+export async function adminSetVideoStatus(id: string, delivered: boolean): Promise<ActionResult> {
+  return run(async () => {
+    const { sb, user } = await requireAdmin();
+    if (!uuid.safeParse(id).success) throw new ActionError("Invalid video.");
+    check(
+      await sb
+        .from("profile_videos")
+        .update({ status: delivered ? "delivered" : "not_delivered", delivered_at: delivered ? new Date().toISOString() : null, updated_by: user.id })
+        .eq("id", id),
+    );
+    return { ok: true, message: delivered ? "Marked as delivered." : "Marked as not delivered." };
   });
 }

@@ -861,6 +861,7 @@ export type Database = {
           plan_id: number
           provider: string
           provider_ref: string | null
+          purpose: string
           status: string
           vendor_id: string | null
         }
@@ -876,6 +877,7 @@ export type Database = {
           plan_id: number
           provider: string
           provider_ref?: string | null
+          purpose?: string
           status: string
           vendor_id?: string | null
         }
@@ -891,6 +893,7 @@ export type Database = {
           plan_id?: number
           provider?: string
           provider_ref?: string | null
+          purpose?: string
           status?: string
           vendor_id?: string | null
         }
@@ -931,26 +934,106 @@ export type Database = {
           free_until: string | null
           id: number
           key: string
+          kind: string
           name: string
+          note: string | null
           period_months: number
+          promo_amount_lkr: number | null
+          promo_until: string | null
         }
         Insert: {
           amount_lkr: number
           free_until?: string | null
           id?: never
           key: string
+          kind?: string
           name: string
+          note?: string | null
           period_months?: number
+          promo_amount_lkr?: number | null
+          promo_until?: string | null
         }
         Update: {
           amount_lkr?: number
           free_until?: string | null
           id?: never
           key?: string
+          kind?: string
           name?: string
+          note?: string | null
           period_months?: number
+          promo_amount_lkr?: number | null
+          promo_until?: string | null
         }
         Relationships: []
+      }
+      profile_videos: {
+        Row: {
+          amount_lkr: number
+          created_at: string
+          delivered_at: string | null
+          id: string
+          note: string | null
+          payment_id: string | null
+          source: string
+          status: string
+          updated_by: string | null
+          vendor_id: string
+        }
+        Insert: {
+          amount_lkr?: number
+          created_at?: string
+          delivered_at?: string | null
+          id?: string
+          note?: string | null
+          payment_id?: string | null
+          source: string
+          status?: string
+          updated_by?: string | null
+          vendor_id: string
+        }
+        Update: {
+          amount_lkr?: number
+          created_at?: string
+          delivered_at?: string | null
+          id?: string
+          note?: string | null
+          payment_id?: string | null
+          source?: string
+          status?: string
+          updated_by?: string | null
+          vendor_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "profile_videos_payment_id_fkey"
+            columns: ["payment_id"]
+            isOneToOne: false
+            referencedRelation: "payments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "profile_videos_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: true
+            referencedRelation: "admin_vendor_list"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "profile_videos_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: true
+            referencedRelation: "vendor_public"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "profile_videos_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: true
+            referencedRelation: "vendors"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       settings: {
         Row: {
@@ -981,6 +1064,8 @@ export type Database = {
           updated_at: string
           username: string | null
           vendor_type_id: number | null
+          video_addon: boolean
+          video_payment_id: string | null
         }
         Insert: {
           company_name?: string | null
@@ -995,6 +1080,8 @@ export type Database = {
           updated_at?: string
           username?: string | null
           vendor_type_id?: number | null
+          video_addon?: boolean
+          video_payment_id?: string | null
         }
         Update: {
           company_name?: string | null
@@ -1009,6 +1096,8 @@ export type Database = {
           updated_at?: string
           username?: string | null
           vendor_type_id?: number | null
+          video_addon?: boolean
+          video_payment_id?: string | null
         }
         Relationships: [
           {
@@ -1389,11 +1478,13 @@ export type Database = {
           bio: string | null
           company_name: string | null
           created_at: string
+          created_by_admin: boolean
           display_name: string
           email: string
           email_confirmed_at: string | null
           gender: string | null
           id: string
+          invited_at: string | null
           links: Json
           listing_paid_until: string | null
           loyalty_partner: boolean
@@ -1412,11 +1503,13 @@ export type Database = {
           bio?: string | null
           company_name?: string | null
           created_at?: string
+          created_by_admin?: boolean
           display_name: string
           email: string
           email_confirmed_at?: string | null
           gender?: string | null
           id: string
+          invited_at?: string | null
           links?: Json
           listing_paid_until?: string | null
           loyalty_partner?: boolean
@@ -1435,11 +1528,13 @@ export type Database = {
           bio?: string | null
           company_name?: string | null
           created_at?: string
+          created_by_admin?: boolean
           display_name?: string
           email?: string
           email_confirmed_at?: string | null
           gender?: string | null
           id?: string
+          invited_at?: string | null
           links?: Json
           listing_paid_until?: string | null
           loyalty_partner?: boolean

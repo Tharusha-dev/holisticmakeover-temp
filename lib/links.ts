@@ -2,7 +2,7 @@ import "server-only";
 import { SITE_URL } from "@/lib/env";
 
 /** Link to /auth/confirm, which verifies the one-time token and signs the user in. */
-export function confirmUrl(hashedToken: string, type: "signup" | "recovery" | "email_change" | "email", next: string) {
+export function confirmUrl(hashedToken: string, type: "signup" | "recovery" | "email_change" | "email" | "invite" | "magiclink", next: string) {
   const u = new URL(SITE_URL + "/auth/confirm");
   u.searchParams.set("token_hash", hashedToken);
   u.searchParams.set("type", type);

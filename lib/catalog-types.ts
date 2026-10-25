@@ -32,7 +32,22 @@ export type VendorType = {
 
 export type Category = { id: number; key: CategoryKey; name: string; allowsOnline: boolean; sort: number };
 
-export type Plan = { id: number; key: string; name: string; amountLkr: number; periodMonths: number; freeUntil: string | null };
+export type Plan = {
+  id: number;
+  key: string;
+  name: string;
+  /** listing plans belong to vendor types; add-ons (the profile video) are one-time */
+  kind: "listing" | "addon";
+  amountLkr: number;
+  periodMonths: number;
+  freeUntil: string | null;
+  /** promotional price, shown until promoUntil (inclusive) */
+  promoAmountLkr: number | null;
+  promoUntil: string | null;
+  note: string | null;
+};
+
+export const VIDEO_ADDON_KEY = "profile_video";
 
 export type Location = { id: number; country: string; name: string; isOnline: boolean; sort: number; hidden: boolean };
 
@@ -90,10 +105,17 @@ export function languagesFor(c: Catalog, t: VendorType | undefined, includeHidde
   return c.languages.filter((l) => (includeHidden || !l.hidden) && (!l.extended || !!t?.extendedLanguages));
 }
 
-/** The listing fee due now: the first period is free for plans signed up before free_until. */
+/** The fee due now: the first period is free for plans signed up before free_until; otherwise the promotional price while it lasts. */
 export function planDue(plan: Plan, firstPeriod: boolean, today: string) {
   const free = firstPeriod && !!plan.freeUntil && today < plan.freeUntil;
-  return { free, amount: free ? 0 : plan.amountLkr };
+  const promo = !free && plan.promoAmountLkr != null && !!plan.promoUntil && today <= plan.promoUntil;
+  return { free, promo, amount: free ? 0 : promo ? plan.promoAmountLkr! : plan.amountLkr };
+}
+
+/** The one-time profile video add-on, when the admin has given it a price. */
+export function videoAddon(c: Catalog) {
+  const p = c.plans.find((x) => x.key === VIDEO_ADDON_KEY && x.kind === "addon");
+  return p && (p.amountLkr > 0 || (p.promoAmountLkr ?? 0) > 0) ? p : undefined;
 }
 
 export function formatLkr(n: number) {

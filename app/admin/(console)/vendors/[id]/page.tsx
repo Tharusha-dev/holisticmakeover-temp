@@ -5,6 +5,7 @@ import VerifyButton from "@/components/admin/VerifyButton";
 import { StatusBadge, VerifiedBadge } from "@/components/ui/badges";
 import AvailabilityTabs from "@/components/vendor/AvailabilityTabs";
 import LoyaltySwitch from "@/components/vendor/LoyaltySwitch";
+import ResendInvite from "@/components/admin/ResendInvite";
 import PaymentsTable from "@/components/vendor/PaymentsTable";
 import PhotosManager from "@/components/vendor/PhotosManager";
 import ProfileForm from "@/components/vendor/ProfileForm";
@@ -97,6 +98,15 @@ export default async function AdminVendorPage({ params, searchParams }: PageProp
               <dd>{overview.missing.length ? overview.missing.map((m) => missingLabel(m, labels).label).join("; ") : "Nothing"}</dd>
             </dl>
           </section>
+          {rec.createdByAdmin && !rec.emailConfirmedAt && (
+            <section className="panel stack">
+              <div className="alert warn">
+                <strong>Invited, not yet accepted.</strong> Registered by the admin
+                {rec.invitedAt ? "; the last invite link was sent " + formatStamp(rec.invitedAt) : ""}. Invite links expire after a while.
+              </div>
+              <ResendInvite vendorId={rec.id} />
+            </section>
+          )}
           <LoyaltySwitch on={rec.loyaltyPartner} vendorId={rec.id} eligible={type.categoryKey !== "vendor_support"} />
           <AccountFields
             v={{

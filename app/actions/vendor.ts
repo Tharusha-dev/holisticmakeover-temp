@@ -3,7 +3,7 @@
 import { z } from "zod";
 import { ActionError, check, resolveVendorTarget, run, type ActionResult } from "@/lib/auth";
 import { getCatalog } from "@/lib/catalog";
-import { categoryByKey, formatLkr, languagesFor, planDue, typeById } from "@/lib/catalog-types";
+import { categoryByKey, formatLkr, languagesFor, planDue, typeById, videoAddon } from "@/lib/catalog-types";
 import { sendEmail, sendLinkEmail } from "@/lib/email/send";
 import { MAX_PORTFOLIO } from "@/lib/image-url";
 import { createUploadTicket, deleteStoredImage, verifyUpload, type UploadTicket } from "@/lib/images";
@@ -477,5 +477,46 @@ export async function respondToFlashOffer(input: { offerId: string; join: boolea
     if (error) throw error;
     await refreshVendor(ctx.vendorId);
     return { ok: true, message: input.join ? `You joined with ${pctN}% off.` : "Skipped. You can still join until the offer starts." };
+  });
+}
+
+/** Buy the one-time profile video later from the dashboard (mock payment, like the listing fee). */
+export async function buyProfileVideo(): Promise<ActionResult> {
+  return run(async () => {
+    const ctx = await resolveVendorTarget(null);
+    const svc = createServiceClient();
+    const catalog = await getCatalog();
+    const addon = videoAddon(catalog);
+    if (!addon) throw new ActionError("The profile video is not available right now.");
+    const { data: existing } = await svc.from("profile_videos").select("id").eq("vendor_id", ctx.vendorId).maybeSingle();
+    if (existing) throw new ActionError("You already have a profile video booked.");
+    const { data: v } = await svc.from("vendors").select("id, display_name, email").eq("id", ctx.vendorId).single();
+    if (!v) throw new ActionError("Vendor not found.");
+    const due = planDue(addon, false, colomboToday());
+    const r = await paymentProvider().start({ amountLkr: due.amount, reference: v.id.slice(0, 8), description: addon.name, returnUrl: "/dashboard/account" });
+    if (r.status !== "succeeded") throw new ActionError("The payment did not go through. Please try again.");
+    const { data: pay, error } = await svc
+      .from("payments")
+      .insert({ vendor_id: v.id, plan_id: addon.id, purpose: "profile_video", amount_lkr: due.amount, provider: "dummy", provider_ref: r.providerRef, status: "succeeded" })
+      .select("*")
+      .single();
+    if (error) throw error;
+    check(await svc.from("profile_videos").insert({ vendor_id: v.id, payment_id: pay.id, source: "dashboard", amount_lkr: due.amount }));
+    await sendEmail({
+      to: v.email,
+      template: "payment_receipt",
+      vendorId: v.id,
+      data: {
+        name: v.display_name,
+        amount: "",
+        plan: "",
+        period: "",
+        video: formatLkr(due.amount),
+        reference: pay.id.slice(0, 8).toUpperCase(),
+        paid_on: formatDay(pay.created_at),
+        method: "Card (test payment)",
+      },
+    }).catch((e) => console.error(e));
+    return { ok: true, message: "Thank you. Your profile video is booked; our team will contact you to arrange it." };
   });
 }

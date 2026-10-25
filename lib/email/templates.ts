@@ -120,7 +120,7 @@ export type Templates = {
   confirm_email: { name: string; url: string };
   password_reset: { url: string; by_admin: boolean };
   email_change: { url: string; new_email: string; current: boolean };
-  payment_receipt: { name: string; amount: string; plan: string; period: string; reference: string; paid_on: string; method: string };
+  payment_receipt: { name: string; amount: string; plan: string; period: string; reference: string; paid_on: string; method: string; video?: string; total?: string };
   expiry_reminder: { name: string; days: number; until: string; renew_url: string };
   admin_test: { sent_at: string };
   booking_confirm: BookingStep & { url: string; reminder: boolean; expires: string };
@@ -218,16 +218,24 @@ ${small(`Questions? Write to ${b.support_email}.`)}`,
     subject: `Payment receipt — ${d.reference}`,
     html: layout(
       "Payment receipt",
-      html`${h1("Payment receipt")}${p(`Hello ${d.name}, thank you. This is your receipt for the eventvendors.lk listing fee.`)}${facts([
+      html`${h1("Payment receipt")}${p(`Hello ${d.name}, thank you. This is your receipt for eventvendors.lk.`)}${facts([
         ["Reference", d.reference],
-        ["Plan", d.plan],
-        ["Amount", d.amount],
-        ["Listing period", d.period],
+        ...(d.plan ? ([["Plan", d.plan], ["Amount", d.amount], ["Listing period", d.period]] as [string, unknown][]) : []),
+        ...(d.video ? ([["Profile video (one-time)", d.video]] as [string, unknown][]) : []),
+        ...(d.total ? ([["Total", d.total]] as [string, unknown][]) : []),
         ["Paid on", d.paid_on],
         ["Method", d.method],
-      ])}${small("eventvendors.lk takes no commission from your bookings.")}`,
+      ])}${d.video ? p("Our team will contact you to arrange your profile video. Transport to the filming location is charged separately.") : ""}${small("eventvendors.lk takes no commission from your bookings.")}`,
     ),
-    text: text(["Payment receipt — " + d.reference, `Plan: ${d.plan}`, `Amount: ${d.amount}`, `Period: ${d.period}`, `Paid on: ${d.paid_on}`]),
+    text: text([
+      "Payment receipt — " + d.reference,
+      d.plan && `Plan: ${d.plan}`,
+      d.plan && `Amount: ${d.amount}`,
+      d.plan && `Period: ${d.period}`,
+      d.video && `Profile video (one-time): ${d.video}`,
+      d.total && `Total: ${d.total}`,
+      `Paid on: ${d.paid_on}`,
+    ]),
   }),
 
   expiry_reminder: (d) => ({

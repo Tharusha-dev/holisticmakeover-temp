@@ -20,6 +20,8 @@ async function Nav() {
         { href: "/admin/requests", label: "Booking requests" },
         { href: "/admin/reviews", label: "Bookings to review" },
         { href: "/admin/flash", label: "Flash offers" },
+        { href: "/admin/plans", label: "Plans and payments" },
+        { href: "/admin/videos", label: "Profile videos" },
         { href: "/admin/drafts", label: "Sign-up drafts" },
         { href: "/admin/emails", label: "Email log" },
         { href: "/admin/discounts", label: "Settings: member discounts" },

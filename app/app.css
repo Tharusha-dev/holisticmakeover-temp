@@ -441,3 +441,9 @@ button.cta{ border:0; cursor:pointer; font-family:inherit; line-height:inherit; 
 .tier-bar .ts, .ts-key{ background:#ADB3C4; }
 .tier-bar .tg, .tg-key{ background:#E0A800; }
 .ts-key, .tg-key{ display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:4px; vertical-align:-1px; }
+.addon{ display:flex; gap:12px; align-items:flex-start; padding:14px 16px; border:1.5px solid var(--line); border-radius:14px; background:var(--surface); cursor:pointer; margin-top:12px; }
+.addon.on{ border-color:var(--coral-deep); background:color-mix(in srgb,var(--coral-deep) 6%,var(--surface)); }
+.addon input{ margin-top:4px; width:18px; height:18px; flex:none; }
+.addon > span{ display:flex; flex-direction:column; gap:2px; }
+.addon-amt{ font-weight:800; font-size:1.05rem; }
+.was{ margin-left:8px; font-size:0.8em; font-weight:600; color:var(--soft); text-decoration:line-through; }

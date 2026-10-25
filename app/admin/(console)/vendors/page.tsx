@@ -42,9 +42,14 @@ export default async function AdminVendors({ searchParams }: PageProps<"/admin/v
 
   return (
     <div className="stack">
-      <div className="pg-head mt0">
-        <h1>Vendors</h1>
-        <p>{count ?? 0} vendors match.</p>
+      <div className="pg-head mt0 row-between">
+        <div>
+          <h1>Vendors</h1>
+          <p>{count ?? 0} vendors match.</p>
+        </div>
+        <Link href="/admin/vendors/new" className="btn-p">
+          Register new vendor
+        </Link>
       </div>
       <form className="fbar" method="get">
         <div className="fl" style={{ flexBasis: 220 }}>

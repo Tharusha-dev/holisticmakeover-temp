@@ -47,6 +47,9 @@ export type VendorRecord = ProfileData & {
   onboardedAt: string | null;
   verifiedAt: string | null;
   createdAt: string;
+  /** registered by the admin with an invite link */
+  createdByAdmin: boolean;
+  invitedAt: string | null;
 };
 
 async function loadChildren(sb: Sb, vendorId: string) {
@@ -142,6 +145,8 @@ export async function getVendorRecord(sb: Sb, by: { id: string } | { username: s
     onboardedAt: v.onboarded_at,
     verifiedAt: v.verified_at,
     createdAt: v.created_at,
+    createdByAdmin: v.created_by_admin,
+    invitedAt: v.invited_at,
   };
 }
 

@@ -3,7 +3,7 @@
 import { cookies } from "next/headers";
 import { ActionError, run, type ActionResult } from "@/lib/auth";
 import { getCatalog } from "@/lib/catalog";
-import { formatLkr, planDue, typeByKey } from "@/lib/catalog-types";
+import { formatLkr, planDue, typeByKey, videoAddon } from "@/lib/catalog-types";
 import { sendEmail, sendLinkEmail } from "@/lib/email/send";
 import { confirmUrl } from "@/lib/links";
 import { nextPeriod, paymentProvider } from "@/lib/payments";
@@ -72,8 +72,11 @@ export async function startSignup(input: { typeKey: string; name: string; userna
   });
 }
 
-/** Step 6 (stub): records a succeeded dummy payment, or a free first period for eligible plans. */
-export async function payDummy(): Promise<ActionResult> {
+/**
+ * Step 6 (stub): records a succeeded dummy payment, or a free first period for eligible plans, plus
+ * the one-time profile video when the vendor ticked it.
+ */
+export async function payDummy(input?: { video?: boolean }): Promise<ActionResult> {
   return run(async () => {
     const draft = await loadDraft();
     if (!draft?.email || !draft.plan_id) throw new ActionError("Your sign-up has expired. Please start again.");
@@ -81,22 +84,25 @@ export async function payDummy(): Promise<ActionResult> {
     if (draft.paid) return { ok: true };
     const catalog = await getCatalog();
     const plan = catalog.plans.find((p) => p.id === draft.plan_id)!;
-    const due = planDue(plan, true, colomboToday());
+    const today = colomboToday();
+    const due = planDue(plan, true, today);
+    const addon = input?.video ? videoAddon(catalog) : undefined;
+    const videoDue = addon ? planDue(addon, false, today).amount : 0;
     const period = nextPeriod(null, plan.periodMonths);
 
     let providerRef: string | null = null;
     let provider: "dummy" | "free" = "free";
-    if (!due.free) {
+    if (due.amount + videoDue > 0) {
       const r = await paymentProvider().start({
-        amountLkr: due.amount,
+        amountLkr: due.amount + videoDue,
         reference: draft.token.slice(0, 8).toUpperCase(),
-        description: plan.name,
+        description: plan.name + (addon ? " + " + addon.name : ""),
         returnUrl: "/join",
       });
       if (r.status !== "succeeded") throw new ActionError("The payment did not go through. Please try again.");
       providerRef = r.providerRef;
-      provider = "dummy";
     }
+    if (!due.free) provider = "dummy";
 
     const { data: pay, error } = await svc
       .from("payments")
@@ -113,7 +119,17 @@ export async function payDummy(): Promise<ActionResult> {
       .select("id")
       .single();
     if (error) throw error;
-    await svc.from("signup_drafts").update({ payment_id: pay.id }).eq("token", draft.token);
+    let videoPaymentId: string | null = null;
+    if (addon) {
+      const { data: vp, error: vErr } = await svc
+        .from("payments")
+        .insert({ draft_token: draft.token, plan_id: addon.id, purpose: "profile_video", amount_lkr: videoDue, provider: "dummy", provider_ref: providerRef, status: "succeeded" })
+        .select("id")
+        .single();
+      if (vErr) throw vErr;
+      videoPaymentId = vp.id;
+    }
+    await svc.from("signup_drafts").update({ payment_id: pay.id, video_addon: !!addon, video_payment_id: videoPaymentId }).eq("token", draft.token);
     return { ok: true };
   });
 }
@@ -166,6 +182,14 @@ export async function completeSignup(input: { password: string; confirm: string 
       throw vErr;
     }
     await svc.from("payments").update({ vendor_id: userId }).eq("id", payment.id);
+    let videoAmount: number | null = null;
+    if (draft.video_payment_id) {
+      const { data: vp } = await svc.from("payments").update({ vendor_id: userId }).eq("id", draft.video_payment_id).select("id, amount_lkr").single();
+      if (vp) {
+        videoAmount = vp.amount_lkr;
+        await svc.from("profile_videos").insert({ vendor_id: userId, payment_id: vp.id, source: "signup", amount_lkr: vp.amount_lkr });
+      }
+    }
     await svc.from("signup_drafts").delete().eq("token", draft.token);
     (await cookies()).delete(DRAFT_COOKIE);
 
@@ -184,7 +208,8 @@ export async function completeSignup(input: { password: string; confirm: string 
       vendorId: userId,
       data: {
         name: draft.name,
-        amount: payment.amount_lkr === 0 ? "Free (first 6 months)" : formatLkr(payment.amount_lkr),
+        amount: payment.amount_lkr === 0 ? `Free (first ${plan.periodMonths} months)` : formatLkr(payment.amount_lkr),
+        ...(videoAmount !== null ? { video: formatLkr(videoAmount), total: formatLkr(payment.amount_lkr + videoAmount) } : {}),
         plan: plan.name,
         period: formatDay(payment.period_start!) + " to " + formatDay(payment.period_end!),
         reference: payment.id.slice(0, 8).toUpperCase(),
