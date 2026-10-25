@@ -22,6 +22,7 @@ async function Nav() {
         { href: "/dashboard/photos", label: "Photos" },
         { href: "/dashboard/availability", label: "Availability" },
         { href: "/dashboard/requests", label: "Booking requests" },
+        { href: "/dashboard/flash", label: "Flash offers" },
         { href: "/dashboard/account", label: "Account" },
         ...(data ? [{ href: "/v/" + data.username, label: "Preview profile", external: true }] : []),
       ]}

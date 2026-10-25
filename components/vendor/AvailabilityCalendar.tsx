@@ -196,6 +196,7 @@ export default function AvailabilityCalendar({ vendorId, requestHref }: { vendor
             blocksOn={blocksOn}
             rulesOn={activeRulesOn}
             requestsOn={requestsOn}
+            blackoutOn={(d) => !!data?.blackouts?.includes(d)}
             onPointerDown={dayPointerDown}
             onPointerEnter={dayPointerEnter}
             onClick={dayClick}
@@ -327,6 +328,7 @@ function MonthGrid(p: {
   blocksOn: (d: string) => CalendarData["blocks"];
   rulesOn: (d: string) => CalendarData["rules"];
   requestsOn: (d: string) => CalendarData["requests"];
+  blackoutOn: (d: string) => boolean;
   onPointerDown: (d: string, e: React.PointerEvent) => void;
   onPointerEnter: (d: string) => void;
   onClick: (d: string, e: React.MouseEvent) => void;
@@ -351,6 +353,7 @@ function MonthGrid(p: {
         const rules = p.rulesOn(d);
         const reqs = p.requestsOn(d);
         const items = [
+          ...(p.blackoutOn(d) ? [{ k: "bo", cls: "cal-ev bo", t: "No discount" }] : []),
           ...(all ? [{ k: "all", cls: "cal-ev all", t: "Not available all day" }] : blocks.map((b) => ({ k: "b" + b.id, cls: "ev blk", t: `${b.start}–${b.end}` }))),
           ...(all ? [] : rules.map((r) => ({ k: "r" + r.id, cls: "cal-ev rule", t: `↻ ${r.start}–${r.end}` }))),
           ...reqs.map((r) => ({ k: "q" + r.id, cls: "cal-ev req", t: `${r.start} ${r.name}` })),

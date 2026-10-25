@@ -11,7 +11,7 @@ import { confirmUrl } from "@/lib/links";
 import { nextPeriod, paymentProvider } from "@/lib/payments";
 import { createServiceClient } from "@/lib/supabase/server";
 import type { Json } from "@/lib/supabase/database.types";
-import { addDays, addMonths, colomboDate, colomboTime, colomboToday, formatDay, isDate, toInstant } from "@/lib/time";
+import { addDays, addMonths, colomboDate, colomboTime, colomboToday, formatDate, formatDay, isDate, toInstant } from "@/lib/time";
 import { emailSchema, firstIssue, profileSchema, slotSchema, type ProfileInput } from "@/lib/validation";
 import { checkUsernameFor } from "@/lib/username-server";
 import { getVendorRecord, refreshVendor } from "@/lib/vendors";
@@ -176,6 +176,8 @@ export type CalendarData = {
   blocks: { id: number; date: string; start: string; end: string; allDay: boolean }[];
   rules: { id: number; weekday: number; start: string; end: string; validFrom: string; validTo: string | null; exceptions: string[] }[];
   requests: { id: string; ref: string; date: string; start: string; end: string; name: string }[];
+  /** blackout days (no discount) in the range */
+  blackouts: string[];
 };
 
 /** Blocks, weekly rules and booking-request markers between two dates (inclusive). */
@@ -185,11 +187,12 @@ export async function getCalendar(from: string, to: string, vendorId?: string | 
     if (!isDate(from) || !isDate(to) || to < from) throw new ActionError("Invalid range.");
     const startI = toInstant(from, "00:00");
     const endI = toInstant(to, "24:00");
-    const [blocks, rules, reqs, horizon] = await Promise.all([
+    const [blocks, rules, reqs, horizon, bos] = await Promise.all([
       ctx.sb.from("availability_blocks").select("id, starts_at, ends_at, all_day").eq("vendor_id", ctx.vendorId).lt("starts_at", endI).gt("ends_at", startI).order("starts_at"),
       ctx.sb.from("availability_rules").select("id, weekday, start_time, end_time, valid_from, valid_to, availability_rule_exceptions(day)").eq("vendor_id", ctx.vendorId).order("weekday").order("start_time"),
       ctx.sb.from("booking_requests").select("id, ref_no, starts_at, ends_at, customer_name").eq("vendor_id", ctx.vendorId).lt("starts_at", endI).gt("ends_at", startI).order("starts_at"),
       ctx.sb.from("settings").select("value").eq("key", "booking_horizon_months").maybeSingle(),
+      ctx.sb.from("vendor_blackouts").select("start_date, end_date").eq("vendor_id", ctx.vendorId).lte("start_date", to).gte("end_date", from),
     ]);
     for (const r of [blocks, rules, reqs]) if (r.error) throw r.error;
     const t = (iso: string, endOfDay: boolean) => {
@@ -220,8 +223,56 @@ export async function getCalendar(from: string, to: string, vendorId?: string | 
           end: t(r.ends_at, true),
           name: r.customer_name,
         })),
+        blackouts: (bos.data ?? []).flatMap((b) => {
+          const out: string[] = [];
+          for (let d = b.start_date < from ? from : b.start_date; d <= b.end_date && d <= to; d = addDays(d, 1)) out.push(d);
+          return out;
+        }),
       },
     };
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Blackout dates: no discount on these days; bookings are still allowed
+// ---------------------------------------------------------------------------
+
+export type Blackout = { id: number; start_date: string; end_date: string; reason: string | null };
+
+export async function listBlackouts(vendorId?: string | null): Promise<ActionResult<{ list: Blackout[]; maxPerYear: number | null; today: string }>> {
+  return run(async () => {
+    const ctx = await resolveVendorTarget(optId(vendorId));
+    const today = colomboToday();
+    const [list, max] = await Promise.all([
+      ctx.sb.from("vendor_blackouts").select("id, start_date, end_date, reason").eq("vendor_id", ctx.vendorId).gte("end_date", today).order("start_date"),
+      createServiceClient().from("settings").select("value").eq("key", "blackout_max_days_per_year").maybeSingle(),
+    ]);
+    if (list.error) throw list.error;
+    const m = Number(max.data?.value);
+    return { ok: true, data: { list: list.data ?? [], maxPerYear: Number.isFinite(m) && m > 0 ? m : null, today } };
+  });
+}
+
+export async function addBlackout(input: { from: string; to: string; reason: string }, vendorId?: string | null): Promise<ActionResult> {
+  return run(async (): Promise<ActionResult> => {
+    const ctx = await resolveVendorTarget(optId(vendorId));
+    const to = input.to || input.from;
+    if (!isDate(input.from) || !isDate(to)) return { ok: false, error: "Choose the dates.", fields: { from: "Choose a date." } };
+    if (to < input.from) return { ok: false, error: "The end date must be on or after the start date.", fields: { to: "Choose a later date." } };
+    if (input.from < colomboToday()) return { ok: false, error: "Only today or later dates can be added.", fields: { from: "Choose a future date." } };
+    const reason = String(input.reason ?? "").trim().slice(0, 120) || null;
+    check(await ctx.sb.from("vendor_blackouts").insert({ vendor_id: ctx.vendorId, start_date: input.from, end_date: to, reason }));
+    await refreshVendor(ctx.vendorId);
+    return { ok: true, message: input.from === to ? `Added ${formatDate(input.from)}.` : `Added ${formatDate(input.from)} to ${formatDate(to)}.` };
+  });
+}
+
+export async function removeBlackout(id: number, vendorId?: string | null): Promise<ActionResult> {
+  return run(async () => {
+    const ctx = await resolveVendorTarget(optId(vendorId));
+    check(await ctx.sb.from("vendor_blackouts").delete().eq("id", Number(id)).eq("vendor_id", ctx.vendorId));
+    await refreshVendor(ctx.vendorId);
+    return { ok: true, message: "Removed." };
   });
 }
 
@@ -402,5 +453,29 @@ export async function renewListing(): Promise<ActionResult> {
       }).catch((e) => console.error(e));
     }
     return { ok: true, message: "Thank you. Your listing is now paid until " + formatDay(period.end) + "." };
+  });
+}
+
+/** Loyalty Partner (on by default): when off, no member discounts and no discount badge. */
+export async function setLoyaltyPartner(on: boolean, vendorId?: string | null): Promise<ActionResult> {
+  return run(async () => {
+    const ctx = await resolveVendorTarget(optId(vendorId));
+    check(await ctx.sb.from("vendors").update({ loyalty_partner: !!on }).eq("id", ctx.vendorId));
+    await refreshVendor(ctx.vendorId);
+    return { ok: true, message: on ? "Loyalty Partner is on: Silver and Gold customers get their member discount." : "Loyalty Partner is off: no member discounts on your bookings." };
+  });
+}
+
+/** Flash offers: join with your own % (up to the offer's maximum) or skip, until the offer starts. */
+export async function respondToFlashOffer(input: { offerId: string; join: boolean; pct?: number }): Promise<ActionResult> {
+  return run(async () => {
+    const ctx = await resolveVendorTarget(null);
+    if (!uuid.safeParse(input.offerId).success) throw new ActionError("Invalid offer.");
+    const pctN = input.join ? Number(input.pct) : null;
+    if (input.join && (!Number.isFinite(pctN) || pctN! <= 0)) return { ok: false, error: "Choose your flash discount.", fields: { pct: "Choose a %." } };
+    const { error } = await ctx.sb.rpc("vendor_flash_respond", { p_offer: input.offerId, p_join: !!input.join, p_pct: pctN ?? undefined });
+    if (error) throw error;
+    await refreshVendor(ctx.vendorId);
+    return { ok: true, message: input.join ? `You joined with ${pctN}% off.` : "Skipped. You can still join until the offer starts." };
   });
 }

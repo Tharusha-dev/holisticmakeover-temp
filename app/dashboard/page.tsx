@@ -7,7 +7,7 @@ import { getCatalog } from "@/lib/catalog";
 import { typeById } from "@/lib/catalog-types";
 import { STATUS_HELP } from "@/lib/content";
 import { createClient } from "@/lib/supabase/server";
-import { formatDay } from "@/lib/time";
+import { formatDay, formatStamp } from "@/lib/time";
 import { getOverview, getVendorRecord, missingLabel } from "@/lib/vendors";
 
 function daysUntil(iso: string | null) {
@@ -22,11 +22,13 @@ export default async function DashboardOverview() {
   if (!rec) redirect("/signin");
   if (!rec.onboardedAt) redirect("/dashboard/setup");
 
-  const [overview, catalog, requests] = await Promise.all([
+  const [overview, catalog, requests, invites] = await Promise.all([
     getOverview(sb, rec.id),
     getCatalog(),
     sb.from("booking_requests").select("id, ref_no, customer_name, occasion, event_type, starts_at, ends_at, created_at, status, tier, discount_pct, discount_source, no_discount_reason, returning_count").eq("vendor_id", rec.id).order("created_at", { ascending: false }).limit(5),
+    sb.from("flash_offer_vendors").select("status, flash_offers!inner(id, name, starts_at, max_pct)").eq("vendor_id", rec.id).eq("status", "invited").gt("flash_offers.starts_at", new Date().toISOString()),
   ]);
+  const openInvites = (invites.data ?? []).map((r) => r.flash_offers as unknown as { id: string; name: string; starts_at: string; max_pct: number });
   const type = typeById(catalog, rec.vendorTypeId)!;
   const labels = Object.fromEntries(type.questions.map((q) => [q.key, q.label]));
   const requiredItems = ["bio", "locations", "languages", "profile_picture", ...type.questions.filter((q) => q.required).map((q) => "attr:" + q.key)];
@@ -43,6 +45,13 @@ export default async function DashboardOverview() {
           {type.name} · <Link href={`/v/${rec.username}`}>eventvendors.lk/v/{rec.username}</Link>
         </p>
       </div>
+
+      {openInvites.map((o) => (
+        <div key={o.id} className="alert err" role="status">
+          <strong>You are invited to a flash offer: {o.name}.</strong> Join before {formatStamp(o.starts_at)} and choose your discount, up to {Number(o.max_pct)}%.{" "}
+          <Link href="/dashboard/flash">Join or skip</Link>
+        </div>
+      ))}
 
       <div className="kpis">
         <div className="kpi">

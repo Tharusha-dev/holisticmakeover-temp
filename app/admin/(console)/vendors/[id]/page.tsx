@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { AccountFields, VendorActions } from "@/components/admin/VendorAdminPanels";
 import VerifyButton from "@/components/admin/VerifyButton";
 import { StatusBadge, VerifiedBadge } from "@/components/ui/badges";
-import AvailabilityCalendar from "@/components/vendor/AvailabilityCalendar";
+import AvailabilityTabs from "@/components/vendor/AvailabilityTabs";
+import LoyaltySwitch from "@/components/vendor/LoyaltySwitch";
 import PaymentsTable from "@/components/vendor/PaymentsTable";
 import PhotosManager from "@/components/vendor/PhotosManager";
 import ProfileForm from "@/components/vendor/ProfileForm";
@@ -96,6 +97,7 @@ export default async function AdminVendorPage({ params, searchParams }: PageProp
               <dd>{overview.missing.length ? overview.missing.map((m) => missingLabel(m, labels).label).join("; ") : "Nothing"}</dd>
             </dl>
           </section>
+          <LoyaltySwitch on={rec.loyaltyPartner} vendorId={rec.id} eligible={type.categoryKey !== "vendor_support"} />
           <AccountFields
             v={{
               id: rec.id,
@@ -135,7 +137,7 @@ export default async function AdminVendorPage({ params, searchParams }: PageProp
 
       {tab === "photos" && <PhotosManager profileImageId={rec.profileImageId} portfolio={rec.portfolio} vendorId={rec.id} />}
 
-      {tab === "availability" && <AvailabilityCalendar vendorId={rec.id} requestHref="/admin/requests" />}
+      {tab === "availability" && <AvailabilityTabs vendorId={rec.id} requestHref="/admin/requests" />}
 
       {tab === "requests" && <VendorRequests vendorId={rec.id} />}
 

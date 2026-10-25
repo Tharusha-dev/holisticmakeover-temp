@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import LoyaltySwitch from "@/components/vendor/LoyaltySwitch";
 import ProfileForm from "@/components/vendor/ProfileForm";
 import { toProfileValues } from "@/components/vendor/profile-values";
 import { requireVendorPage } from "@/lib/auth";
@@ -23,6 +24,7 @@ export default async function ProfilePage() {
           Prices are never shown on eventvendors.lk.
         </p>
       </div>
+      <LoyaltySwitch on={rec.loyaltyPartner} eligible={type.categoryKey !== "vendor_support"} />
       <section className="panel">
         <ProfileForm catalog={catalog} initial={toProfileValues(rec)} secondary={<Link href={`/v/${rec.username}`} className="btn-g">Preview profile</Link>} />
       </section>
