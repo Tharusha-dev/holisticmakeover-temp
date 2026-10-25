@@ -1,5 +1,7 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { z } from "zod";
 import { ActionError, check, resolveVendorTarget, run, type ActionResult } from "@/lib/auth";
 import { getCatalog } from "@/lib/catalog";
@@ -84,11 +86,16 @@ export async function updateProfile(input: ProfileInput, vendorId?: string | nul
   });
 }
 
-/** Marks the guided setup as done so the dashboard opens on the overview next time. */
+/**
+ * Marks the guided setup as done and opens the overview. The browser's router still holds the
+ * /dashboard prefetched while setup was unfinished (a redirect back to setup), so purge it first.
+ */
 export async function finishSetup(): Promise<ActionResult> {
   return run(async () => {
     const ctx = await resolveVendorTarget(null);
     check(await ctx.sb.from("vendors").update({ onboarded_at: new Date().toISOString() }).eq("id", ctx.vendorId));
+    revalidatePath("/dashboard", "layout");
+    redirect("/dashboard");
   });
 }
 

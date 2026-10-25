@@ -21,7 +21,7 @@ export default function LoyaltySwitch({ on, vendorId, eligible = true }: { on: b
               : "Member discounts are not offered for this vendor type."}
           </p>
         </div>
-        <label className="switch">
+        <label className="toggle">
           <input
             type="checkbox"
             role="switch"

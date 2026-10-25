@@ -1,11 +1,14 @@
 import "server-only";
 import { redirect, unstable_rethrow } from "next/navigation";
+import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 
 export type SessionUser = { id: string; email: string; isAdmin: boolean };
 
 /** The signed-in user from the verified JWT, or null. */
 export async function getSessionUser(): Promise<SessionUser | null> {
+  // verifying the JWT reads the clock, so stop prerendering (and runtime prefetches) here
+  await connection();
   const sb = await createClient();
   const { data } = await sb.auth.getClaims();
   const c = data?.claims;
