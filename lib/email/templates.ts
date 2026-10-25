@@ -84,7 +84,7 @@ export type BookingEmail = {
 
 function bookingRows(b: BookingEmail): [string, unknown][] {
   return [
-    ["Reference", b.ref_no],
+    ["Booking ID", b.ref_no],
     ["Customer", b.customer_name],
     ["Email", b.customer_email],
     ["Phone", b.customer_phone],
@@ -110,7 +110,20 @@ export type Templates = {
   payment_receipt: { name: string; amount: string; plan: string; period: string; reference: string; paid_on: string; method: string };
   expiry_reminder: { name: string; days: number; until: string; renew_url: string };
   admin_test: { sent_at: string };
+  booking_confirm: BookingStep & { url: string; reminder: boolean; expires: string };
+  booking_declined: BookingStep & { support_email: string };
+  booking_verified: BookingStep & { to_vendor: boolean; dashboard_url: string };
 };
+
+/** The short summary used by the emails that follow a request (confirm, decline, verified). */
+export type BookingStep = { ref_no: string; customer_name: string; vendor_name: string; when: string; location: string };
+
+const stepRows = (b: BookingStep): [string, unknown][] => [
+  ["Booking ID", b.ref_no],
+  ["Vendor", b.vendor_name],
+  ["Date and time", b.when],
+  ["Location", b.location],
+];
 
 export type TemplateName = keyof Templates;
 
@@ -124,7 +137,7 @@ export const TEMPLATES: { [K in TemplateName]: (d: Templates[K]) => Rendered } =
     subject: `New tentative booking request — ${b.ref_no}`,
     html: layout(
       "New tentative booking request",
-      html`${h1("New tentative booking request")}${p(`Hello ${b.vendor_name}, ${b.customer_name} would like to book you. This is only a tentative request: nothing is confirmed or paid through eventvendors.lk.`)}${facts(bookingRows(b))}${p("Reply to this email or call the customer to agree the details. If you accept, block the time in your availability calendar so other customers see you are busy.")}${button(b.dashboard_url, "Open the request in your dashboard")}`,
+      html`${h1("New tentative booking request")}${p(`Hello ${b.vendor_name}, ${b.customer_name} would like to book you. This is only a tentative request: nothing is confirmed or paid through eventvendors.lk.`)}${facts(bookingRows(b))}${p("Reply to this email or call the customer to agree the details. When the booking is agreed, set the request to Confirmed in your dashboard and enter your standard fee: we then ask the customer to confirm too. Block the time in your availability calendar so other customers see you are busy.")}${button(b.dashboard_url, "Open the request in your dashboard")}`,
     ),
     text: text([`New tentative booking request — ${b.ref_no}`, "", ...bookingText(b), "", "Open it in your dashboard: " + b.dashboard_url]),
   }),
@@ -142,7 +155,7 @@ export const TEMPLATES: { [K in TemplateName]: (d: Templates[K]) => Rendered } =
     subject: `Your tentative booking request to ${b.vendor_name} — ${b.ref_no}`,
     html: layout(
       "Your tentative booking request",
-      html`${h1("We sent your request")}${p(`Thank you, ${b.customer_name}. Your tentative booking request has been sent to ${b.vendor_name}. The vendor will contact you directly to agree the details.`)}${facts(bookingRows(b))}
+      html`${h1("We sent your request")}${p(`Thank you, ${b.customer_name}. Your tentative booking request has been sent to ${b.vendor_name}. The vendor will contact you directly to agree the details.`)}${p(html`Your Booking ID is <strong>${b.ref_no}</strong>. Keep this Booking ID: you will need it if you contact us about this booking.`)}${facts(bookingRows(b))}
 <h2 style="font-size:17px;margin:20px 0 8px">${b.notice.title}</h2>${p(b.notice.lead)}${b.notice.items.map(([t, d]) => html`<p style="margin:0 0 10px"><strong>${t}.</strong> ${d}</p>`)}
 ${small(`Questions? Write to ${b.support_email}.`)}`,
     ),
@@ -150,6 +163,7 @@ ${small(`Questions? Write to ${b.support_email}.`)}`,
       `Your tentative booking request to ${b.vendor_name} — ${b.ref_no}`,
       "",
       `The vendor will contact you directly to agree the details.`,
+      `Your Booking ID is ${b.ref_no}. Keep this Booking ID.`,
       "",
       ...bookingText(b),
       "",
@@ -208,6 +222,44 @@ ${small(`Questions? Write to ${b.support_email}.`)}`,
       html`${h1(d.days <= 1 ? "Your listing ends tomorrow" : `Your listing ends in ${d.days} days`)}${p(`Hello ${d.name}, your listing on eventvendors.lk is paid until ${d.until}. Renew it to keep appearing in search and receiving booking requests.`)}${button(d.renew_url, "Renew my listing")}`,
     ),
     text: text([`Your listing is paid until ${d.until}.`, "Renew: " + d.renew_url]),
+  }),
+
+  booking_confirm: (b) => ({
+    subject: b.reminder ? `Reminder: please confirm your booking with ${b.vendor_name} — ${b.ref_no}` : `${b.vendor_name} confirmed your booking — ${b.ref_no}`,
+    html: layout(
+      "Confirm your booking",
+      html`${h1(b.reminder ? "Please confirm your booking" : `${b.vendor_name} confirmed your booking`)}${p(`Hi ${b.customer_name},`)}${p(`${b.vendor_name} has confirmed your booking for ${b.when} in ${b.location}.`)}${p(html`Please confirm you booked. Your Booking ID is <strong>${b.ref_no}</strong>.`)}${facts(stepRows(b))}${button(b.url, "Confirm my booking")}${small(`No login needed. The link works once and expires on ${b.expires}.${b.reminder ? "" : " We send one reminder if you have not answered after a few days."}`)}`,
+    ),
+    text: text([
+      b.reminder ? "Please confirm your booking" : `${b.vendor_name} confirmed your booking`,
+      "",
+      `${b.vendor_name} has confirmed your booking for ${b.when} in ${b.location}. Your Booking ID is ${b.ref_no}.`,
+      "",
+      "Confirm (or tell us you did not book): " + b.url,
+      `The link works once and expires on ${b.expires}.`,
+    ]),
+  }),
+
+  booking_declined: (b) => ({
+    subject: `${b.vendor_name} cannot take your booking — ${b.ref_no}`,
+    html: layout(
+      "Booking request declined",
+      html`${h1(`${b.vendor_name} cannot take your booking`)}${p(`Hi ${b.customer_name}, ${b.vendor_name} is not able to take your tentative booking request.`)}${facts(stepRows(b))}${p("You can search eventvendors.lk again for another vendor who is free at that time.")}${small(`Questions? Write to ${b.support_email}.`)}`,
+    ),
+    text: text([`${b.vendor_name} cannot take your booking (${b.ref_no}, ${b.when}).`, "Search eventvendors.lk again for another vendor who is free at that time."]),
+  }),
+
+  booking_verified: (b) => ({
+    subject: `Booking verified — ${b.ref_no}`,
+    html: layout(
+      "Booking verified",
+      html`${h1("Booking verified")}${p(
+        b.to_vendor
+          ? `Hello ${b.vendor_name}, ${b.customer_name} confirmed the booking, so it is now verified.`
+          : `Hi ${b.customer_name}, thank you. Your booking with ${b.vendor_name} is now verified.`,
+      )}${facts(b.to_vendor ? [["Customer", b.customer_name], ...stepRows(b)] : stepRows(b))}${b.to_vendor ? button(b.dashboard_url, "Open the booking") : p("Verified bookings count toward your eventvendors.lk member discount.")}`,
+    ),
+    text: text([`Booking verified — ${b.ref_no}`, `${b.vendor_name}, ${b.when}`, b.to_vendor ? b.dashboard_url : null]),
   }),
 
   admin_test: (d) => ({

@@ -148,7 +148,7 @@ async function VendorRequests({ vendorId }: { vendorId: string }) {
   const sb = await createClient();
   const { data } = await sb
     .from("booking_requests")
-    .select("id, ref_no, customer_name, occasion, event_type, starts_at, ends_at, created_at")
+    .select("id, ref_no, customer_name, occasion, event_type, starts_at, ends_at, created_at, status, tier, discount_pct, discount_source, no_discount_reason, returning_count")
     .eq("vendor_id", vendorId)
     .order("created_at", { ascending: false })
     .limit(200);

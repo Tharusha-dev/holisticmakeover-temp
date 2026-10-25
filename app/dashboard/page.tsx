@@ -25,7 +25,7 @@ export default async function DashboardOverview() {
   const [overview, catalog, requests] = await Promise.all([
     getOverview(sb, rec.id),
     getCatalog(),
-    sb.from("booking_requests").select("id, ref_no, customer_name, occasion, event_type, starts_at, ends_at, created_at").eq("vendor_id", rec.id).order("created_at", { ascending: false }).limit(5),
+    sb.from("booking_requests").select("id, ref_no, customer_name, occasion, event_type, starts_at, ends_at, created_at, status, tier, discount_pct, discount_source, no_discount_reason, returning_count").eq("vendor_id", rec.id).order("created_at", { ascending: false }).limit(5),
   ]);
   const type = typeById(catalog, rec.vendorTypeId)!;
   const labels = Object.fromEntries(type.questions.map((q) => [q.key, q.label]));

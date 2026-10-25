@@ -1,14 +1,17 @@
 import { NextResponse } from "next/server";
+import { sendConfirmRequest } from "@/lib/bookings";
 import { cronAuthorized } from "@/lib/cron";
 import { sendEmail } from "@/lib/email/send";
 import { SITE_URL } from "@/lib/env";
 import { createServiceClient } from "@/lib/supabase/server";
+import { numberSetting } from "@/lib/request";
 import { formatDay } from "@/lib/time";
 import { expireVendor } from "@/lib/vendors";
 
 /**
  * Daily: listing expiry reminders 14 days and 1 day before listing_paid_until (each sent once per
- * period), and refresh of cached profiles whose listing ended in the last day.
+ * period), refresh of cached profiles whose listing ended in the last day, and the booking
+ * confirmation reminder (once, on day 3) plus moving unanswered links past 14 days to review.
  */
 export async function GET(request: Request) {
   if (!cronAuthorized(request)) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
@@ -51,5 +54,26 @@ export async function GET(request: Request) {
     .lte("listing_paid_until", new Date(now).toISOString());
   for (const v of ended ?? []) await expireVendor(v.id, v.username);
 
-  return NextResponse.json({ sent, refreshed: ended?.length ?? 0 });
+  const reminderDay = await numberSetting("confirm_reminder_day", 3);
+  const { data: due } = await svc
+    .from("booking_requests")
+    .select("id, booking_tokens!inner(expires_at, used_at)")
+    .eq("status", "confirmed")
+    .is("reminder_sent_at", null)
+    .lte("vendor_confirmed_at", new Date(now - reminderDay * 86_400_000).toISOString())
+    .is("booking_tokens.used_at", null)
+    .gt("booking_tokens.expires_at", new Date(now).toISOString())
+    .limit(200);
+  let reminded = 0;
+  for (const b of due ?? []) {
+    try {
+      if (await sendConfirmRequest(b.id, true)) reminded++;
+      await svc.from("booking_requests").update({ reminder_sent_at: new Date().toISOString() }).eq("id", b.id);
+    } catch (e) {
+      console.error("booking reminder", b.id, e);
+    }
+  }
+  const { data: toReview } = await svc.rpc("bookings_expire_unanswered");
+
+  return NextResponse.json({ sent, refreshed: ended?.length ?? 0, reminded, to_review: toReview ?? 0 });
 }

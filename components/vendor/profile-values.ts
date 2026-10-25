@@ -6,6 +6,7 @@ export function toProfileValues(r: VendorRecord): ProfileValues {
   return {
     vendorTypeId: r.vendorTypeId,
     displayName: r.displayName,
+    companyName: r.companyName,
     phone: r.phone,
     bio: r.bio,
     gender: r.gender,

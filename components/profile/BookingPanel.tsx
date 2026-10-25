@@ -53,7 +53,7 @@ export default function BookingPanel(props: Props) {
           <>
             <h2>Request sent</h2>
             <p className="muted">
-              {vendorName} will contact you directly. Your reference is <strong>{done}</strong>; we emailed you a copy.
+              {vendorName} will contact you directly. Your Booking ID is <strong>{done}</strong>; we emailed you a copy.
             </p>
           </>
         ) : (
@@ -108,9 +108,12 @@ function Confirmation({ vendorName, refNo, onClose }: { vendorName: string; refN
       </p>
       <div>
         <div className="small muted" style={{ marginBottom: 6 }}>
-          Your reference
+          Your Booking ID
         </div>
         <div className="ref-box">{refNo}</div>
+        <p className="small mt0" style={{ marginTop: 8 }}>
+          Keep this Booking ID. When {vendorName} confirms the booking, we email you to confirm it too.
+        </p>
       </div>
       <p className="small muted mt0">Nothing is confirmed or paid through eventvendors.lk. Please read the notice on the profile page before you book.</p>
       <div>

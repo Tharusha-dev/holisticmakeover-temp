@@ -330,64 +330,127 @@ export type Database = {
       }
       booking_requests: {
         Row: {
+          booking_value_lkr: number | null
           created_at: string
           customer_email: string
+          customer_key: string | null
+          customer_mobile: string | null
           customer_name: string
           customer_phone: string
+          customer_responded_at: string | null
+          customer_response: string | null
+          discount_pct: number
+          discount_source: string
           ends_at: string
           event_type: string
           id: string
           ip_hash: string | null
           location_detail: string | null
           location_id: number
+          no_discount_reason: string | null
           occasion: string
           prior_bookings: number
           prior_bookings_count: number | null
           ref_no: string
+          reminder_sent_at: string | null
+          returning_count: number
+          review_note: string | null
+          review_reason: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          shared_contact: boolean
           source_search: Json | null
           special_requirements: string | null
+          standard_fee_lkr: number | null
           starts_at: string
+          status: string
+          status_changed_at: string
+          tier: string
+          vendor_confirmed_at: string | null
           vendor_id: string
+          vendor_type_id: number
         }
         Insert: {
+          booking_value_lkr?: number | null
           created_at?: string
           customer_email: string
+          customer_key?: string | null
+          customer_mobile?: string | null
           customer_name: string
           customer_phone: string
+          customer_responded_at?: string | null
+          customer_response?: string | null
+          discount_pct?: number
+          discount_source?: string
           ends_at: string
           event_type: string
           id?: string
           ip_hash?: string | null
           location_detail?: string | null
           location_id: number
+          no_discount_reason?: string | null
           occasion: string
           prior_bookings: number
           prior_bookings_count?: number | null
           ref_no: string
+          reminder_sent_at?: string | null
+          returning_count?: number
+          review_note?: string | null
+          review_reason?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          shared_contact?: boolean
           source_search?: Json | null
           special_requirements?: string | null
+          standard_fee_lkr?: number | null
           starts_at: string
+          status?: string
+          status_changed_at?: string
+          tier?: string
+          vendor_confirmed_at?: string | null
           vendor_id: string
+          vendor_type_id: number
         }
         Update: {
+          booking_value_lkr?: number | null
           created_at?: string
           customer_email?: string
+          customer_key?: string | null
+          customer_mobile?: string | null
           customer_name?: string
           customer_phone?: string
+          customer_responded_at?: string | null
+          customer_response?: string | null
+          discount_pct?: number
+          discount_source?: string
           ends_at?: string
           event_type?: string
           id?: string
           ip_hash?: string | null
           location_detail?: string | null
           location_id?: number
+          no_discount_reason?: string | null
           occasion?: string
           prior_bookings?: number
           prior_bookings_count?: number | null
           ref_no?: string
+          reminder_sent_at?: string | null
+          returning_count?: number
+          review_note?: string | null
+          review_reason?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          shared_contact?: boolean
           source_search?: Json | null
           special_requirements?: string | null
+          standard_fee_lkr?: number | null
           starts_at?: string
+          status?: string
+          status_changed_at?: string
+          tier?: string
+          vendor_confirmed_at?: string | null
           vendor_id?: string
+          vendor_type_id?: number
         }
         Relationships: [
           {
@@ -416,6 +479,45 @@ export type Database = {
             columns: ["vendor_id"]
             isOneToOne: false
             referencedRelation: "vendors"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "booking_requests_vendor_type_id_fkey"
+            columns: ["vendor_type_id"]
+            isOneToOne: false
+            referencedRelation: "vendor_types"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      booking_tokens: {
+        Row: {
+          booking_request_id: string
+          created_at: string
+          expires_at: string
+          token: string
+          used_at: string | null
+        }
+        Insert: {
+          booking_request_id: string
+          created_at?: string
+          expires_at: string
+          token: string
+          used_at?: string | null
+        }
+        Update: {
+          booking_request_id?: string
+          created_at?: string
+          expires_at?: string
+          token?: string
+          used_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "booking_tokens_booking_request_id_fkey"
+            columns: ["booking_request_id"]
+            isOneToOne: true
+            referencedRelation: "booking_requests"
             referencedColumns: ["id"]
           },
         ]
@@ -699,6 +801,7 @@ export type Database = {
       }
       signup_drafts: {
         Row: {
+          company_name: string | null
           created_at: string
           email: string | null
           expires_at: string
@@ -712,6 +815,7 @@ export type Database = {
           vendor_type_id: number | null
         }
         Insert: {
+          company_name?: string | null
           created_at?: string
           email?: string | null
           expires_at?: string
@@ -725,6 +829,7 @@ export type Database = {
           vendor_type_id?: number | null
         }
         Update: {
+          company_name?: string | null
           created_at?: string
           email?: string | null
           expires_at?: string
@@ -1044,6 +1149,7 @@ export type Database = {
       vendors: {
         Row: {
           bio: string | null
+          company_name: string | null
           created_at: string
           display_name: string
           email: string
@@ -1065,6 +1171,7 @@ export type Database = {
         }
         Insert: {
           bio?: string | null
+          company_name?: string | null
           created_at?: string
           display_name: string
           email: string
@@ -1086,6 +1193,7 @@ export type Database = {
         }
         Update: {
           bio?: string | null
+          company_name?: string | null
           created_at?: string
           display_name?: string
           email?: string
@@ -1161,6 +1269,7 @@ export type Database = {
           category_id: number | null
           category_key: string | null
           category_name: string | null
+          company_name: string | null
           created_at: string | null
           display_name: string | null
           gender: string | null
@@ -1191,6 +1300,56 @@ export type Database = {
         Args: { p_type: number; p_vendor: string }
         Returns: undefined
       }
+      admin_review_booking: {
+        Args: { p_id: string; p_note?: string; p_verified: boolean }
+        Returns: {
+          booking_value_lkr: number | null
+          created_at: string
+          customer_email: string
+          customer_key: string | null
+          customer_mobile: string | null
+          customer_name: string
+          customer_phone: string
+          customer_responded_at: string | null
+          customer_response: string | null
+          discount_pct: number
+          discount_source: string
+          ends_at: string
+          event_type: string
+          id: string
+          ip_hash: string | null
+          location_detail: string | null
+          location_id: number
+          no_discount_reason: string | null
+          occasion: string
+          prior_bookings: number
+          prior_bookings_count: number | null
+          ref_no: string
+          reminder_sent_at: string | null
+          returning_count: number
+          review_note: string | null
+          review_reason: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          shared_contact: boolean
+          source_search: Json | null
+          special_requirements: string | null
+          standard_fee_lkr: number | null
+          starts_at: string
+          status: string
+          status_changed_at: string
+          tier: string
+          vendor_confirmed_at: string | null
+          vendor_id: string
+          vendor_type_id: number
+        }
+        SetofOptions: {
+          from: "*"
+          to: "booking_requests"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       availability_apply: {
         Args: {
           p_action: string
@@ -1200,6 +1359,61 @@ export type Database = {
         }
         Returns: undefined
       }
+      booking_customer_respond: {
+        Args: { p_answer: string; p_token: string }
+        Returns: string
+      }
+      booking_set_status: {
+        Args: { p_fee?: number; p_id: string; p_status: string }
+        Returns: {
+          booking_value_lkr: number | null
+          created_at: string
+          customer_email: string
+          customer_key: string | null
+          customer_mobile: string | null
+          customer_name: string
+          customer_phone: string
+          customer_responded_at: string | null
+          customer_response: string | null
+          discount_pct: number
+          discount_source: string
+          ends_at: string
+          event_type: string
+          id: string
+          ip_hash: string | null
+          location_detail: string | null
+          location_id: number
+          no_discount_reason: string | null
+          occasion: string
+          prior_bookings: number
+          prior_bookings_count: number | null
+          ref_no: string
+          reminder_sent_at: string | null
+          returning_count: number
+          review_note: string | null
+          review_reason: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          shared_contact: boolean
+          source_search: Json | null
+          special_requirements: string | null
+          standard_fee_lkr: number | null
+          starts_at: string
+          status: string
+          status_changed_at: string
+          tier: string
+          vendor_confirmed_at: string | null
+          vendor_id: string
+          vendor_type_id: number
+        }
+        SetofOptions: {
+          from: "*"
+          to: "booking_requests"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      bookings_expire_unanswered: { Args: never; Returns: number }
       is_admin: { Args: never; Returns: boolean }
       search_vendors: {
         Args: {

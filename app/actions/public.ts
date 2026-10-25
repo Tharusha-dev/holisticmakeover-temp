@@ -65,7 +65,7 @@ export async function submitBookingRequest(
     if (!(await verifyCaptcha(b.captcha, ip))) return { ok: false, error: "Please complete the security check and try again." };
 
     const anon = createAnonClient();
-    const { data: vendor } = await anon.from("vendor_public").select("id, username, display_name, type_name, category_key, category_name").eq("id", b.vendor_id).maybeSingle();
+    const { data: vendor } = await anon.from("vendor_public").select("id, username, display_name, vendor_type_id, type_name, category_key, category_name").eq("id", b.vendor_id).maybeSingle();
     if (!vendor?.id) return { ok: false, error: "This vendor is not taking booking requests right now." };
 
     const today = colomboToday();
@@ -109,6 +109,8 @@ export async function submitBookingRequest(
       .insert({
         ref_no: "pending",
         vendor_id: b.vendor_id,
+        // snapshot set again by the insert trigger
+        vendor_type_id: vendor.vendor_type_id!,
         customer_name: b.customer_name,
         customer_email: b.customer_email,
         customer_phone: b.customer_phone,

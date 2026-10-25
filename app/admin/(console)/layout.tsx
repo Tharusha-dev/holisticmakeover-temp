@@ -17,6 +17,7 @@ async function Nav() {
         { href: "/admin", label: "Dashboard", exact: true },
         { href: "/admin/vendors", label: "Vendors" },
         { href: "/admin/requests", label: "Booking requests" },
+        { href: "/admin/reviews", label: "Bookings to review" },
         { href: "/admin/drafts", label: "Sign-up drafts" },
         { href: "/admin/emails", label: "Email log" },
         { href: "/admin/settings", label: "Settings: emails" },

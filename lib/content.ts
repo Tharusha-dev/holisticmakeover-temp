@@ -111,3 +111,23 @@ export const CATEGORY_SLUG_HELP: Record<CategoryKey, string> = {
   event_prep: "Physical and mental fitness, skin care and dental care before the big day.",
   vendor_support: "Academies and coaches for event vendors and those who want to become one.",
 };
+
+/** vendor_types.key of Event Coordinator, the only type with a Company name. */
+export const COORDINATOR = "event_coordinator";
+
+/** Booking request lifecycle (phase 2). */
+export const BOOKING_STATUS_LABELS: Record<string, string> = {
+  pending: "Pending",
+  confirmed: "Confirmed",
+  verified: "Verified",
+  declined: "Declined",
+  cancelled: "Cancelled",
+  disputed: "Under review",
+  unverified: "Not verified",
+};
+
+export const REVIEW_REASONS: Record<string, string> = {
+  customer_no: "Customer tapped No",
+  no_reply: "No reply in 14 days",
+  shared_contact: "Same email or mobile as the vendor",
+};

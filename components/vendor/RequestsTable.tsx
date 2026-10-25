@@ -1,4 +1,6 @@
 import Link from "next/link";
+import RequestFlags from "@/components/vendor/RequestFlags";
+import { BookingStatusBadge } from "@/components/ui/badges";
 import { formatRange, formatStamp } from "@/lib/time";
 
 export type RequestRow = {
@@ -10,6 +12,12 @@ export type RequestRow = {
   starts_at: string;
   ends_at: string;
   created_at: string;
+  status: string;
+  tier: string;
+  discount_pct: number;
+  discount_source: string;
+  no_discount_reason: string | null;
+  returning_count: number;
   vendor?: string | null;
 };
 
@@ -21,7 +29,8 @@ export default function RequestsTable({ rows, hrefBase, showVendor }: { rows: Re
       <table className="tbl">
         <thead>
           <tr>
-            <th>Reference</th>
+            <th>Booking ID</th>
+            <th>Status</th>
             {showVendor && <th>Vendor</th>}
             <th>Customer</th>
             <th>Event</th>
@@ -35,8 +44,16 @@ export default function RequestsTable({ rows, hrefBase, showVendor }: { rows: Re
               <td className="nowrap">
                 <Link href={`${hrefBase}/${r.id}`}>{r.ref_no}</Link>
               </td>
+              <td>
+                <BookingStatusBadge status={r.status} />
+              </td>
               {showVendor && <td>{r.vendor}</td>}
-              <td>{r.customer_name}</td>
+              <td>
+                {r.customer_name}
+                <div>
+                  <RequestFlags r={r} compact />
+                </div>
+              </td>
               <td>
                 {r.occasion}
                 <div className="small muted">{r.event_type}</div>

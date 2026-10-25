@@ -14,6 +14,8 @@ export type ProfileData = {
   id: string;
   username: string;
   displayName: string;
+  /** shown on Event Coordinator profiles */
+  companyName: string;
   bio: string;
   gender: "female" | "male" | null;
   links: Record<string, string>;
@@ -90,6 +92,7 @@ export async function getPublicProfile(username: string): Promise<ProfileData | 
     id: v.id,
     username: v.username!,
     displayName: v.display_name!,
+    companyName: v.company_name ?? "",
     bio: v.bio ?? "",
     gender: (v.gender as ProfileData["gender"]) ?? null,
     links: (v.links as Record<string, string>) ?? {},
@@ -115,6 +118,7 @@ export async function getVendorRecord(sb: Sb, by: { id: string } | { username: s
     id: v.id,
     username: v.username,
     displayName: v.display_name,
+    companyName: v.company_name ?? "",
     bio: v.bio ?? "",
     gender: (v.gender as ProfileData["gender"]) ?? null,
     links: (v.links as Record<string, string>) ?? {},

@@ -30,7 +30,7 @@
 @media (max-width:860px){ .grid2,.grid3{ grid-template-columns:minmax(0,1fr); } }
 
 /* ---------- buttons ---------- */
-.btn-p,.btn-s,.btn-g,.btn-d{ display:inline-flex; align-items:center; justify-content:center; gap:8px; font:inherit; font-weight:700; font-size:0.95rem; border-radius:999px; padding:11px 20px; min-height:44px; cursor:pointer; text-decoration:none; border:1.5px solid transparent; line-height:1.2; }
+.btn-p,.btn-s,.btn-g,.btn-d,.btn-ok{ display:inline-flex; align-items:center; justify-content:center; gap:8px; font:inherit; font-weight:700; font-size:0.95rem; border-radius:999px; padding:11px 20px; min-height:44px; cursor:pointer; text-decoration:none; border:1.5px solid transparent; line-height:1.2; }
 .btn-p{ background:var(--coral-deep); color:#fff; }
 .btn-p:hover{ background:#C93B2A; }
 .btn-s{ background:var(--surface); color:var(--ink); border-color:var(--line); }
@@ -39,8 +39,10 @@
 .btn-g:hover{ text-decoration:underline; }
 .btn-d{ background:var(--surface); color:var(--err); border-color:color-mix(in srgb,var(--err) 40%,var(--line)); }
 .btn-d:hover{ background:var(--err-bg); }
+.btn-ok{ background:#0E9F6E; color:#fff; }
+.btn-ok:hover{ background:#0B8A5F; }
 .btn-sm{ padding:7px 14px; min-height:36px; font-size:0.86rem; }
-.btn-p[disabled],.btn-s[disabled],.btn-d[disabled]{ opacity:0.55; cursor:not-allowed; }
+.btn-p[disabled],.btn-s[disabled],.btn-d[disabled],.btn-ok[disabled]{ opacity:0.55; cursor:not-allowed; }
 .btn-block{ width:100%; }
 
 /* ---------- forms ---------- */
@@ -87,6 +89,11 @@ fieldset.fl{ border:0; margin:0; padding:0; }
 .badge.s-incomplete,.badge.s-pending_email,.badge.s-pending_payment{ background:var(--warn-bg); color:var(--warn); }
 .badge.s-expired,.badge.s-suspended{ background:var(--err-bg); color:var(--err); }
 .badge.n{ background:var(--field-bg); color:var(--soft); }
+.badge.b-pending{ background:var(--warn-bg); color:var(--warn); }
+.badge.b-confirmed{ background:var(--info-bg); color:var(--ind-text); }
+.badge.b-verified{ background:var(--ok-bg); color:var(--ok); }
+.badge.b-disputed{ background:var(--err-bg); color:var(--err); }
+.badge.b-declined,.badge.b-cancelled,.badge.b-unverified{ background:var(--field-bg); color:var(--soft); }
 
 /* ---------- tables ---------- */
 .tbl-wrap{ overflow-x:auto; -webkit-overflow-scrolling:touch; border:1px solid var(--line); border-radius:14px; background:var(--surface); }
@@ -371,3 +378,17 @@ button.cta{ border:0; cursor:pointer; font-family:inherit; line-height:inherit; 
 .tchip.busy{ background:var(--blocked); border-color:transparent; color:var(--blocked-ink); text-decoration:line-through; cursor:not-allowed; opacity:0.8; }
 .tchip.off{ opacity:0.4; cursor:not-allowed; }
 .dp-grid .skel{ aspect-ratio:1; border-radius:10px; }
+
+/* ---------- booking requests (phase 2) ---------- */
+.req-grid{ display:grid; grid-template-columns:minmax(0,1.6fr) minmax(0,1fr); gap:16px; align-items:start; }
+.req-grid > .panel + .panel{ margin-top:0; }
+@media (max-width:860px){ .req-grid{ grid-template-columns:minmax(0,1fr); } }
+.panel-inset{ border:1px solid var(--line); border-radius:14px; padding:16px; background:var(--field-bg); }
+.panel-inset h3{ font-size:1rem; margin:0; }
+.req-flags{ display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; padding:12px 16px; border-radius:14px; background:var(--err-bg); color:var(--ink); font-size:0.95rem; }
+.req-flags strong{ font-weight:800; }
+.req-flags.none{ background:var(--field-bg); }
+.badge.t-silver{ background:#E7E8EE; color:#3F4356; }
+.badge.t-gold{ background:#FFF1C9; color:#7A5600; }
+.badge.f-flash{ background:var(--coral-deep); color:#fff; }
+.badge.f-return{ background:var(--info-bg); color:var(--ind-text); }

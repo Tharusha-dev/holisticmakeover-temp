@@ -5,12 +5,13 @@ import { useState } from "react";
 import { updateProfile } from "@/app/actions/vendor";
 import { Alert, ChipGroup, Field, useAction } from "@/components/ui/form";
 import { type Catalog, categoryByKey, languagesFor, locationGroups, typeById } from "@/lib/catalog-types";
-import { LINK_FIELDS } from "@/lib/content";
+import { COORDINATOR, LINK_FIELDS } from "@/lib/content";
 import type { ProfileInput } from "@/lib/validation";
 
 export type ProfileValues = {
   vendorTypeId: number;
   displayName: string;
+  companyName: string;
   phone: string;
   bio: string;
   gender: "female" | "male" | null;
@@ -65,6 +66,7 @@ export default function ProfileForm({
       p.display_name = v.displayName;
       p.phone = v.phone;
       p.bio = v.bio;
+      if (type.key === COORDINATOR) p.company_name = v.companyName;
       if (type.hasGender) p.gender = v.gender ?? "";
     }
     const qs = type.questions.filter((q) => show.includes("q:" + q.key));
@@ -105,6 +107,11 @@ export default function ProfileForm({
               <input id="phone" type="tel" value={v.phone} onChange={(e) => set({ phone: e.target.value })} />
             </Field>
           </div>
+          {type.key === COORDINATOR && (
+            <Field id="company_name" label="Company name" hint="Shown on your profile, for example Silver Bells Events (Pvt) Ltd." error={errors.company_name}>
+              <input id="company_name" type="text" value={v.companyName} maxLength={160} onChange={(e) => set({ companyName: e.target.value })} />
+            </Field>
+          )}
           <Field id="bio" label="Bio" required hint={`Tell customers what you offer and your experience. ${v.bio.length} / 5,000`} error={errors.bio}>
             <textarea id="bio" value={v.bio} maxLength={5000} rows={7} onChange={(e) => set({ bio: e.target.value })} />
           </Field>

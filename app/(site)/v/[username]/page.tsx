@@ -10,7 +10,7 @@ import { initials, StatusBadge, VerifiedBadge } from "@/components/ui/badges";
 import { getSessionUser } from "@/lib/auth";
 import { getCatalog } from "@/lib/catalog";
 import { categoryByKey, typeById, type Catalog } from "@/lib/catalog-types";
-import { eventTypesFor, LINK_FIELDS, noticeFor } from "@/lib/content";
+import { COORDINATOR, eventTypesFor, LINK_FIELDS, noticeFor } from "@/lib/content";
 import { imageUrl } from "@/lib/image-url";
 import { createClient } from "@/lib/supabase/server";
 import { getOverview, getPublicProfile, getVendorRecord, type ProfileData } from "@/lib/vendors";
@@ -98,6 +98,7 @@ async function Profile({ params, searchParams }: PageProps<"/v/[username]">) {
           </div>
           <div>
             <h1>{profile.displayName}</h1>
+            {profile.companyName && type.key === COORDINATOR && <div className="ptype">{profile.companyName}</div>}
             <div className="ptype">
               <span className="muted">@{profile.username}</span> · {type.name}
             </div>

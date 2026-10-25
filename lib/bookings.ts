@@ -1,11 +1,11 @@
 import "server-only";
 import type { CategoryKey } from "@/lib/catalog-types";
 import { noticeFor, PRIOR_BOOKINGS } from "@/lib/content";
-import { adminRecipients, deliverEmail, queueEmail, supportEmail } from "@/lib/email/send";
-import type { BookingEmail } from "@/lib/email/templates";
+import { adminRecipients, deliverEmail, queueEmail, sendEmail, supportEmail } from "@/lib/email/send";
+import type { BookingEmail, BookingStep } from "@/lib/email/templates";
 import { SITE_URL } from "@/lib/env";
 import { createServiceClient } from "@/lib/supabase/server";
-import { formatRange, formatStamp } from "@/lib/time";
+import { formatDay, formatRange, formatStamp } from "@/lib/time";
 
 /** Email data for a saved booking request; also used by the admin's "resend". */
 export async function bookingEmailData(requestId: string) {
@@ -82,4 +82,60 @@ export async function sendBookingEmails(requestId: string) {
   );
   for (const id of ids) await deliverEmail(id);
   return ids.length;
+}
+
+/** Summary of a request for the follow-up emails, with the customer's link if one is open. */
+async function stepData(requestId: string) {
+  const svc = createServiceClient();
+  const { data: r, error } = await svc
+    .from("booking_requests")
+    .select("id, ref_no, customer_name, customer_email, starts_at, ends_at, location_detail, vendors(id, display_name, email), locations(name), booking_tokens(token, expires_at, used_at)")
+    .eq("id", requestId)
+    .single();
+  if (error) throw error;
+  const v = r.vendors as unknown as { id: string; display_name: string; email: string };
+  const loc = r.locations as unknown as { name: string };
+  const tok = r.booking_tokens as unknown as { token: string; expires_at: string; used_at: string | null } | null;
+  const step: BookingStep = {
+    ref_no: r.ref_no,
+    customer_name: r.customer_name,
+    vendor_name: v.display_name,
+    when: formatRange(r.starts_at, r.ends_at),
+    location: loc.name + (r.location_detail ? ", " + r.location_detail : ""),
+  };
+  return { r, v, tok, step };
+}
+
+/** After the vendor confirms (and once more as the reminder): the customer's Yes / No link. */
+export async function sendConfirmRequest(requestId: string, reminder = false) {
+  const { r, v, tok, step } = await stepData(requestId);
+  if (!tok || tok.used_at) return false;
+  await sendEmail({
+    to: r.customer_email,
+    template: "booking_confirm",
+    data: { ...step, url: `${SITE_URL}/b/confirm/${tok.token}`, reminder, expires: formatDay(tok.expires_at) },
+    replyTo: await supportEmail(),
+    bookingRequestId: r.id,
+    vendorId: v.id,
+  });
+  return true;
+}
+
+export async function sendDeclined(requestId: string) {
+  const { r, v, step } = await stepData(requestId);
+  await sendEmail({
+    to: r.customer_email,
+    template: "booking_declined",
+    data: { ...step, support_email: await supportEmail() },
+    bookingRequestId: r.id,
+    vendorId: v.id,
+  });
+}
+
+/** "Booking verified" to the customer and the vendor. */
+export async function sendVerified(requestId: string) {
+  const { r, v, step } = await stepData(requestId);
+  const dashboard_url = `${SITE_URL}/dashboard/requests/${r.id}`;
+  await sendEmail({ to: r.customer_email, template: "booking_verified", data: { ...step, to_vendor: false, dashboard_url }, bookingRequestId: r.id, vendorId: v.id });
+  await sendEmail({ to: v.email, template: "booking_verified", data: { ...step, to_vendor: true, dashboard_url }, bookingRequestId: r.id, vendorId: v.id });
 }

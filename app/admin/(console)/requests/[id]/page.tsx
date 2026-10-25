@@ -2,7 +2,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import EmailLogTable from "@/components/admin/EmailLogTable";
 import ResendBookingEmails from "@/components/admin/ResendBookingEmails";
+import ReviewButtons from "@/components/admin/ReviewButtons";
+import BookingActions from "@/components/vendor/BookingActions";
 import RequestDetail from "@/components/vendor/RequestDetail";
+import RequestFlags from "@/components/vendor/RequestFlags";
+import { discountLabel } from "@/lib/discount-labels";
 import { requireAdminPage } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 
@@ -29,9 +33,22 @@ export default async function AdminRequestPage({ params }: PageProps<"/admin/req
           To <Link href={`/admin/vendors/${v.id}`}>{v.display_name}</Link> ({v.vendor_types.name})
         </p>
       </div>
-      <section className="panel">
-        <RequestDetail r={r as never} />
-      </section>
+      <RequestFlags r={r} />
+      <div className="req-grid">
+        <section className="panel">
+          <RequestDetail r={r as never} />
+        </section>
+        <section className="panel stack">
+          <h2>Status</h2>
+          {r.status === "disputed" && (
+            <div className="stack">
+              <p className="mt0 muted">This booking is waiting for your decision.</p>
+              <ReviewButtons id={r.id} withNote />
+            </div>
+          )}
+          <BookingActions id={r.id} status={r.status} discountPct={Number(r.discount_pct)} discountLabel={discountLabel(r)} vendorId={v.id} />
+        </section>
+      </div>
       <section className="panel stack">
         <div className="row-between">
           <h2>Emails</h2>

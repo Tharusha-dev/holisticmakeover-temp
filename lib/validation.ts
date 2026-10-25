@@ -35,6 +35,7 @@ export const urlSchema = z
 
 export const profileSchema = z.object({
   display_name: trimmed(2, 120, "Display name").optional(),
+  company_name: z.string().trim().max(160, "Keep the company name under 160 characters.").optional(),
   phone: phoneSchema.optional(),
   bio: z.string().trim().max(5000, "Keep the summary under 5,000 characters.").optional(),
   gender: z.enum(["", "female", "male"]).optional(),
