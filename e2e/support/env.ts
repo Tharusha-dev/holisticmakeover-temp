@@ -32,10 +32,14 @@ export const PASSWORD = "E2e-test-password-1";
 
 export const USERS = {
   admin: `admin@${DOMAIN}`,
+  /** a vendor who has signed up and confirmed but not done the guided setup */
+  newbie: `newbie@${DOMAIN}`,
   band: `band@${DOMAIN}`,
   venue: `venue@${DOMAIN}`,
   coordinator: `coordinator@${DOMAIN}`,
 };
+
+export const NEWBIE = { username: "e2e-newbie", name: "E2E Newbie Photographer", type: "photographer", phone: "0710000004" };
 
 export const VENDORS = {
   band: { username: "e2e-band", name: "E2E Band", type: "band", phone: "0710000001" },

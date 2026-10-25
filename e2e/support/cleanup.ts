@@ -1,4 +1,24 @@
-import { db, DOMAIN } from "./env";
+import { db, DOMAIN, env } from "./env";
+
+/** Real uploads made by the tests go to Cloudflare Images (or the Storage bucket); delete them too. */
+async function deleteStoredImages(ids: string[]) {
+  const sb = db();
+  if (!ids.length) return;
+  const { data } = await sb.from("vendor_images").select("cf_image_id").in("vendor_id", ids);
+  for (const { cf_image_id: id } of data ?? []) {
+    if (id.startsWith("e2e/")) continue; // seeded placeholders, never uploaded
+    try {
+      if (id.startsWith("sb:")) await sb.storage.from("vendor-images").remove([id.slice("sb:".length)]);
+      else if (env.CLOUDFLARE_ACCOUNT_ID && env.CLOUDFLARE_IMAGES_API_TOKEN)
+        await fetch(`https://api.cloudflare.com/client/v4/accounts/${env.CLOUDFLARE_ACCOUNT_ID}/images/v1/${id}`, {
+          method: "DELETE",
+          headers: { Authorization: `Bearer ${env.CLOUDFLARE_IMAGES_API_TOKEN}` },
+        });
+    } catch (e) {
+      console.warn("e2e cleanup: image", id, e);
+    }
+  }
+}
 
 const like = `%@${DOMAIN}`;
 
@@ -24,7 +44,13 @@ export async function cleanup() {
     if (error) console.warn("e2e cleanup:", what, error);
   };
 
+  await deleteStoredImages(ids);
   await step("flash offers", sb.from("flash_offers").delete().like("name", "E2E%"));
+  // option lists and notification addresses the admin tests add
+  await step("option labels", sb.from("attribute_options").delete().like("label", "E2E%"));
+  await step("locations", sb.from("locations").delete().like("name", "E2E%"));
+  await step("languages", sb.from("languages").delete().like("name", "E2E%"));
+  await step("admin emails", sb.from("admin_notification_emails").delete().like("email", like));
   await step("blocks", sb.from("blocked_customers").delete().like("reason", "E2E%"));
   await step("blocks by email", sb.from("blocked_customers").delete().like("value", like));
   await step("tier overrides", sb.from("customer_overrides").delete().like("customer_key", `%@${DOMAIN} %`));

@@ -37,6 +37,8 @@ export default defineConfig({
     screenshot: "only-on-failure",
     actionTimeout: 20_000,
     navigationTimeout: 60_000,
+    // E2E_SLOWMO=300 slows every action down to watch a headed run (--headed)
+    launchOptions: { slowMo: Number(process.env.E2E_SLOWMO ?? 0) },
   },
   projects: [
     { name: "auth", testMatch: /auth\.setup\.ts/ },

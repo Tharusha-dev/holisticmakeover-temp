@@ -10,7 +10,8 @@
     "seed:admin": "node --env-file=.env.local scripts/seed-admin.mjs",
     "typecheck": "next typegen && tsc --noEmit",
     "test:e2e": "scripts/e2e-local.sh",
-    "test:e2e:report": "playwright show-report"
+    "test:e2e:report": "playwright show-report",
+    "test:e2e:remote": "scripts/e2e-remote.sh"
   },
   "dependencies": {
     "@supabase/ssr": "0.12.7",

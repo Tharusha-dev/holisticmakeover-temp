@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { Json } from "../lib/supabase/database.types";
 import { cleanup } from "./support/cleanup";
-import { CUSTOMERS, day, db, env, FLASH, PASSWORD, RATES, SEED_FILE, USERS, VENDORS, type Seed } from "./support/env";
+import { CUSTOMERS, day, db, env, FLASH, NEWBIE, PASSWORD, RATES, SEED_FILE, USERS, VENDORS, type Seed } from "./support/env";
 
 /** Settings the run depends on; their current values are saved and put back by global teardown. */
 const RUN_SETTINGS: Record<string, Json> = {
@@ -19,7 +19,8 @@ const RUN_SETTINGS: Record<string, Json> = {
   blackout_max_days_per_year: "",
   tier_checks_per_hour: 1000,
   rate_limit_email_per_hour: 50,
-  rate_limit_ip_per_hour: 1000,
+  // the most the platform settings form accepts
+  rate_limit_ip_per_hour: 500,
   confirm_link_days: 14,
   confirm_reminder_day: 3,
 };
@@ -106,6 +107,23 @@ export default async function globalSetup() {
     }
     const { data: live } = await sb.from("vendor_public").select("id").eq("id", id).maybeSingle();
     if (!live) throw new Error(`E2E: ${v.username} did not go live; check private.vendor_missing()`);
+  }
+
+  // ---- a vendor who has paid and confirmed the email, but not done the guided setup
+  {
+    const id = await createUser(USERS.newbie);
+    const t = typeOf(NEWBIE.type);
+    const { error } = await sb.from("vendors").insert({
+      id,
+      vendor_type_id: t.id,
+      username: NEWBIE.username,
+      display_name: NEWBIE.name,
+      email: USERS.newbie,
+      phone: NEWBIE.phone,
+      plan_id: t.price_plan_id,
+      listing_paid_until: paidUntil,
+    });
+    if (error) throw error;
   }
 
   // ---- the Gold customer's history: a verified venue booking plus 4 verified band bookings
