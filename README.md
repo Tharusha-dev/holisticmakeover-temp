@@ -41,6 +41,7 @@ Migrations live in `supabase/migrations` and are applied to project `khqlweoqlui
 - `booking_lifecycle` (phase 2): random Booking IDs (`EV-XXXX-XXXX`), the request lifecycle (`pending → confirmed → verified`, or `declined`, `cancelled`, `disputed` for review, `unverified`), the customer's single-use Yes / No link (`booking_tokens`, server only), Event Coordinator and `company_name`
 - `member_discounts` (phase 2): Silver / Gold tiers, `private.quote_discount()` (the one discount rule, fixed on the booking by the insert trigger), blackout dates, flash offers, Loyalty Partner, blocked customers, manual tiers, `admin_customers` and `admin_booking_stats()`
 - `plans_videos_invites` (phase 2): promotional plan prices, the one-time profile video add-on and `profile_videos`, vendors registered by the admin
+- `explicit_grants`: the Data API privileges for `anon`, `authenticated` and `service_role`, spelled out. Newer Supabase stacks no longer grant them by default, so without this a fresh database (local, branch or new project) cannot read anything. New tables and functions must grant what they need
 
 ### Member discounts (phase 2)
 
@@ -67,6 +68,20 @@ None of the dashboard settings below are needed locally. The app builds its own 
 - Leave `RESEND_API_KEY` empty: every email, links included, prints in the `pnpm dev` terminal and shows as `skipped` in the admin Email log. Open the link from the terminal to confirm a sign-up or reset a password.
 - Without Cloudflare keys, images go to the `vendor-images` Storage bucket; without Turnstile keys, the captcha is skipped.
 - The cron routes need no secret outside production: open `/api/cron/emails` or `/api/cron/reminders` to run them.
+
+## End-to-end tests (Playwright)
+
+`e2e/` tests every feature as each user: customers (search, profiles, the two-tab booking form, the Yes / No confirmation page), vendors (dashboard, booking requests, blackout dates, flash offers, Loyalty Partner, profile video) and the admin (customers, bookings to review, flash offers, member discount settings, plans and payments, profile videos, Register new vendor, analytics), on desktop and at 360 px.
+
+```bash
+pnpm exec playwright install chromium   # once
+supabase start                          # a local stack with every migration applied
+pnpm test:e2e                           # builds the app, runs it on :3200 against the local stack
+pnpm test:e2e --project=admin           # Playwright options pass through
+pnpm test:e2e:report                    # the HTML report of the last run
+```
+
+The suite seeds its own users and data (emails on `@e2e.eventvendors.test`, names starting "E2E"), sets the discount values it needs, and at the end restores the settings and deletes everything it created. `scripts/e2e-local.sh` points the app and the tests at the local stack, so `.env.local` (the hosted project) is never written to. Emails are logged, not sent, and the captcha is off for the run. `E2E_DEV=1` uses `next dev` instead of a production build, `E2E_KEEP_DATA=1` keeps the seeded data for inspection, and `E2E_BASE_URL` tests a server that is already running.
 
 ## Supabase dashboard settings (production)
 
