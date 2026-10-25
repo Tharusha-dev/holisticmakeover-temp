@@ -1,4 +1,5 @@
 import Link from "next/link";
+import BookingStats from "@/components/admin/BookingStats";
 import { HBars, WeekBars } from "@/components/admin/charts";
 import { requireAdminPage } from "@/lib/auth";
 import { STATUS_LABELS } from "@/lib/content";
@@ -31,8 +32,9 @@ function daysUntil(iso: string) {
 }
 
 /** Basic analytics (section 9); detailed analytics will be specified later. */
-export default async function AdminDashboard() {
+export default async function AdminDashboard({ searchParams }: PageProps<"/admin">) {
   await requireAdminPage();
+  const sp = await searchParams;
   const sb = await createClient();
   const { data, error } = await sb.rpc("admin_analytics");
   if (error) throw error;
@@ -71,6 +73,8 @@ export default async function AdminDashboard() {
           <div className="k-s">{a.zero_result_searches} with zero results (all time)</div>
         </div>
       </div>
+
+      <BookingStats type={typeof sp.type === "string" ? sp.type : ""} />
 
       <div className="grid2">
         <WeekBars title="Vendor sign-ups per week" weeks={a.weeks} values={a.signups_per_week} />

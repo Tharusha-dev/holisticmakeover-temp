@@ -126,6 +126,8 @@ export type Templates = {
   booking_confirm: BookingStep & { url: string; reminder: boolean; expires: string };
   booking_declined: BookingStep & { support_email: string };
   booking_verified: BookingStep & { to_vendor: boolean; dashboard_url: string };
+  flash_invite: { name: string; offer: string; window: string; max_pct: string; join_by: string; url: string };
+  admin_invite: { name: string; url: string; type: string };
 };
 
 /** The short summary used by the emails that follow a request (confirm, decline, verified). */
@@ -141,7 +143,7 @@ const stepRows = (b: BookingStep): [string, unknown][] => [
 export type TemplateName = keyof Templates;
 
 /** Emails that carry a sign-in link: sent once, never stored or retried. */
-export const LINK_TEMPLATES: TemplateName[] = ["confirm_email", "password_reset", "email_change"];
+export const LINK_TEMPLATES: TemplateName[] = ["confirm_email", "password_reset", "email_change", "admin_invite"];
 
 type Rendered = { subject: string; html: string; text: string };
 
@@ -273,6 +275,24 @@ ${small(`Questions? Write to ${b.support_email}.`)}`,
       )}${facts(b.to_vendor ? [["Customer", b.customer_name], ...stepRows(b)] : stepRows(b))}${b.to_vendor ? button(b.dashboard_url, "Open the booking") : p("Verified bookings count toward your eventvendors.lk member discount.")}`,
     ),
     text: text([`Booking verified — ${b.ref_no}`, `${b.vendor_name}, ${b.when}`, b.to_vendor ? b.dashboard_url : null]),
+  }),
+
+  flash_invite: (d) => ({
+    subject: `You are invited: ${d.offer} (up to ${d.max_pct} off)`,
+    html: layout(
+      "Flash offer invitation",
+      html`${h1(`You are invited: ${d.offer}`)}${p(`Hello ${d.name}, eventvendors.lk is running a flash offer for booking requests sent ${d.window}.`)}${p(`Join and choose your own discount, up to ${d.max_pct} of your standard fee, for every customer who sends a request during the offer. Joining is optional. Join by ${d.join_by}.`)}${button(d.url, "Join or skip")}${small("Your blackout dates still apply. Customers get your flash discount or their member discount, whichever is higher; the two never add together.")}`,
+    ),
+    text: text([`You are invited: ${d.offer}`, `Requests sent ${d.window}. Choose your discount, up to ${d.max_pct}. Join by ${d.join_by}.`, d.url]),
+  }),
+
+  admin_invite: (d) => ({
+    subject: "Your eventvendors.lk listing is ready: set your password",
+    html: layout(
+      "Set your password",
+      html`${h1("Your listing is ready")}${p(`Hello ${d.name}, the eventvendors.lk team has added you as a ${d.type}. Set your password to open your dashboard and complete your profile.`)}${button(d.url, "Set my password")}${small("The link works once and expires soon. If it has expired, ask the eventvendors.lk team for a new one.")}`,
+    ),
+    text: text(["Your eventvendors.lk listing is ready. Set your password:", d.url]),
   }),
 
   admin_test: (d) => ({

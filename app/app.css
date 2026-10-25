@@ -433,3 +433,11 @@ button.cta{ border:0; cursor:pointer; font-family:inherit; line-height:inherit; 
 .pill-row a[aria-current="page"]{ background:var(--coral-deep); border-color:var(--coral-deep); color:#fff; }
 .card .flash-tag{ position:absolute; top:10px; left:10px; }
 .card{ position:relative; }
+.suffix-in{ display:flex; align-items:center; gap:6px; }
+.suffix-in input{ min-width:0; flex:1; }
+.suffix-in span{ color:var(--soft); font-weight:700; font-size:0.9rem; }
+.hl-panel{ border:2px solid color-mix(in srgb,var(--coral-deep) 55%,var(--line)); }
+.tier-bar{ display:flex; height:14px; border-radius:999px; overflow:hidden; background:var(--field-bg); }
+.tier-bar .ts, .ts-key{ background:#ADB3C4; }
+.tier-bar .tg, .tg-key{ background:#E0A800; }
+.ts-key, .tg-key{ display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:4px; vertical-align:-1px; }

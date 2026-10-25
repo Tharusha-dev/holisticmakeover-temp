@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import EmailLogTable from "@/components/admin/EmailLogTable";
 import ResendBookingEmails from "@/components/admin/ResendBookingEmails";
+import RemoveDiscount from "@/components/admin/RemoveDiscount";
 import ReviewButtons from "@/components/admin/ReviewButtons";
 import BookingActions from "@/components/vendor/BookingActions";
 import RequestDetail from "@/components/vendor/RequestDetail";
@@ -47,6 +48,10 @@ export default async function AdminRequestPage({ params }: PageProps<"/admin/req
             </div>
           )}
           <BookingActions id={r.id} status={r.status} discountPct={Number(r.discount_pct)} discountLabel={discountLabel(r)} vendorId={v.id} />
+          {Number(r.discount_pct) > 0 && <RemoveDiscount id={r.id} />}
+          <p className="small muted mt0">
+            Customer: <Link href={`/admin/customers/${encodeURIComponent(r.customer_key ?? "")}`}>{r.customer_name}</Link>
+          </p>
         </section>
       </div>
       <section className="panel stack">

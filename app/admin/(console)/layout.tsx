@@ -16,10 +16,13 @@ async function Nav() {
       items={[
         { href: "/admin", label: "Dashboard", exact: true },
         { href: "/admin/vendors", label: "Vendors" },
+        { href: "/admin/customers", label: "Customers" },
         { href: "/admin/requests", label: "Booking requests" },
         { href: "/admin/reviews", label: "Bookings to review" },
+        { href: "/admin/flash", label: "Flash offers" },
         { href: "/admin/drafts", label: "Sign-up drafts" },
         { href: "/admin/emails", label: "Email log" },
+        { href: "/admin/discounts", label: "Settings: member discounts" },
         { href: "/admin/settings", label: "Settings: emails" },
         { href: "/admin/options", label: "Settings: option lists" },
         { href: "/admin/audit", label: "Audit log" },
