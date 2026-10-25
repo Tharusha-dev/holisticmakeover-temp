@@ -1,6 +1,8 @@
 import { Suspense } from "react";
 import FlashBanner from "@/components/flash/FlashBanner";
+import HeroVideo from "@/components/site/HeroVideo";
 import HomeGroups from "@/components/site/HomeGroups";
+import { HERO_VIDEO } from "@/lib/site-config";
 import { Ambassadors } from "@/components/site/sections";
 import { Space } from "@/components/site/Visibility";
 
@@ -20,7 +22,8 @@ export default function HomeSpace() {
   return (
     <Space k="home" className="sp-home">
       <div className="wrap">
-        <section className="hbanner">
+        <section className={"hbanner" + (HERO_VIDEO ? " has-video" : "")}>
+          <HeroVideo />
           <h1>
             <span className="h1l">Find availability of an event vendor</span>
             <span className="h1l">or become one.</span>

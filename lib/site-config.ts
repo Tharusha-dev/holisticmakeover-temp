@@ -1,5 +1,13 @@
 export const LAUNCH_DATE = "28 October 2026";
 
+/**
+ * Home page background video (10 to 20 s, 1920 px wide, under 5 MB). When the approved clip is
+ * ready, put hero.webm, hero.mp4 and a still poster.jpg in public/hero/ and set this to
+ * { webm: "/hero/hero.webm", mp4: "/hero/hero.mp4", poster: "/hero/poster.jpg" }.
+ * While null, the hero keeps its colour background.
+ */
+export const HERO_VIDEO: { webm: string; mp4: string; poster: string } | null = null;
+
 /** Inner SVG markup for each home tile icon (24x24, stroked). */
 export const TILE_ICONS: Record<string, string> = {
   bands: '<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>',

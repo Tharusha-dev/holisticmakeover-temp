@@ -38,6 +38,18 @@ Migrations live in `supabase/migrations` and are applied to project `khqlweoqlui
 - `jobs`: pg_cron draft cleanup and the Storage fallback bucket
 - `profile_rpcs`: atomic profile save, image reorder, admin type change
 - `usernames`: vendor usernames (`/v/<username>`): 3 to 30 lowercase letters, numbers, `.`, `_` or `-`, starting and ending with a letter or number; unique. Chosen at sign-up, changeable from Account (and by the admin)
+- `booking_lifecycle` (phase 2): random Booking IDs (`EV-XXXX-XXXX`), the request lifecycle (`pending → confirmed → verified`, or `declined`, `cancelled`, `disputed` for review, `unverified`), the customer's single-use Yes / No link (`booking_tokens`, server only), Event Coordinator and `company_name`
+- `member_discounts` (phase 2): Silver / Gold tiers, `private.quote_discount()` (the one discount rule, fixed on the booking by the insert trigger), blackout dates, flash offers, Loyalty Partner, blocked customers, manual tiers, `admin_customers` and `admin_booking_stats()`
+- `plans_videos_invites` (phase 2): promotional plan prices, the one-time profile video add-on and `profile_videos`, vendors registered by the admin
+
+### Member discounts (phase 2)
+
+There are no customer accounts. A customer is their **email and mobile together** (`booking_requests.customer_key`, mobile normalised to +94). Every value below is an admin setting (Admin › Settings: member discounts):
+
+- **Silver** is everyone's tier. **Gold** needs a verified booking with the required type (Venue) plus N other verified bookings (4) with event dates in the window (24 months). A manual tier change by the admin wins.
+- **The rule**: no discount for Vendor Support, blocked customers, the vendor's blackout dates, or requests sent before the start date. Otherwise the Silver or Gold % for the vendor's group (Event Services or Event Prep; 0 when Loyalty Partner is off), or the vendor's flash offer % if that is higher. They never add together.
+- The discount is saved on the booking when the request is sent; later setting or blackout changes do not alter it.
+- "Returning client" is information for the vendor only (earlier verified bookings with the same vendor); it adds no discount.
 
 `incomplete`, `live` and `expired` are computed, never stored. Anonymous users can read only the public columns of live vendors. Customer free time is exposed only through `vendor_is_free` and `vendor_free_windows`.
 
@@ -70,14 +82,17 @@ None of the dashboard settings below are needed locally. The app builds its own 
 
 ## Scheduled jobs
 
-`vercel.json`: `/api/cron/emails` every 10 minutes (retries failed emails 3 times with back-off) and `/api/cron/reminders` daily (expiry reminders 14 days and 1 day before `listing_paid_until`). pg_cron deletes expired sign-up drafts daily.
+`vercel.json`: `/api/cron/emails` every 10 minutes (retries failed emails 3 times with back-off) and `/api/cron/reminders` daily (expiry reminders 14 days and 1 day before `listing_paid_until`, and the one booking confirmation reminder on day 3). pg_cron deletes expired sign-up drafts and old tier checks daily, and hourly moves confirmed bookings whose 14-day link expired unanswered to review.
 
 ## Routes
 
 | Area | Routes |
 |---|---|
 | Public | `/`, `/search/[category]`, `/v/[username]`, `/join`, `/signin`, `/reset-password`, `/auth/confirm` |
-| Vendor | `/dashboard` (overview, `setup`, `profile`, `photos`, `availability`, `requests`, `account`) |
-| Admin | `/admin/login`, `/admin` (dashboard, `vendors`, `requests`, `drafts`, `emails`, `settings`, `options`, `audit`, `account`) |
+| Customer | `/b/confirm/[token]` (Yes, I booked / No, from the email; no login) |
+| Vendor | `/dashboard` (overview, `setup`, `profile`, `photos`, `availability` incl. blackout dates, `requests`, `flash`, `account` incl. profile video) |
+| Admin | `/admin/login`, `/admin` (dashboard, `vendors`, `vendors/new`, `customers`, `requests`, `reviews`, `flash`, `plans`, `videos`, `drafts`, `emails`, `discounts`, `settings`, `options`, `audit`, `account`), `/admin/payments.csv` |
 
-Payments are a stub behind `lib/payments.ts` (`PaymentProvider`); adding PayHere changes only that step.
+Payments are a stub behind `lib/payments.ts` (`PaymentProvider`); adding PayHere changes only that step. The profile video add-on is offered once it has a price in Admin › Plans and payments.
+
+The home page background video is switched on in `lib/site-config.ts` (`HERO_VIDEO`) once the clip is in `public/hero/`.
