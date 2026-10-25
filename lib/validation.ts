@@ -66,16 +66,12 @@ export const bookingSchema = z
     start: hhmm,
     end: hhmmEnd,
     special_requirements: z.string().trim().max(2000, "Keep special requirements under 2,000 characters.").default(""),
-    prior_bookings: z.coerce.number().int().min(0).max(3),
-    prior_bookings_count: z.coerce.number().int().optional(),
+    /** which tab the customer used; the tier is always decided on the server */
+    returning: z.boolean().default(false),
     captcha: z.string().max(4096).default(""),
     source_search: z.record(z.string(), z.string()).optional(),
   })
-  .refine((b) => b.end === "24:00" || b.end > b.start, { message: "The end time must be after the start time.", path: ["end"] })
-  .refine((b) => b.prior_bookings !== 3 || (b.prior_bookings_count ?? 0) >= 4, {
-    message: "Enter how many times (4 or more).",
-    path: ["prior_bookings_count"],
-  });
+  .refine((b) => b.end === "24:00" || b.end > b.start, { message: "The end time must be after the start time.", path: ["end"] });
 export type BookingInput = z.input<typeof bookingSchema>;
 
 /** First readable message from a failed parse. */
@@ -91,4 +87,16 @@ export function fieldIssues(e: z.ZodError) {
     out[k] ??= i.message;
   }
   return out;
+}
+
+/** Same as private.normalize_mobile() in the database: 077 123 4567 becomes +94771234567. */
+export function normalizeMobile(p: string) {
+  const d = p.replace(/[\s().-]/g, "");
+  if (/^00\d{9,15}$/.test(d)) return "+" + d.slice(2);
+  if (/^0\d{9}$/.test(d)) return "+94" + d.slice(1);
+  if (/^94\d{9}$/.test(d)) return "+" + d;
+  if (/^7\d{8}$/.test(d)) return "+94" + d;
+  if (/^\+\d{9,15}$/.test(d)) return d;
+  if (/^\d{9,15}$/.test(d)) return "+" + d;
+  return d;
 }

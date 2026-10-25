@@ -77,8 +77,6 @@ export function eventTypesFor(category: CategoryKey) {
     : ["Session", "Class", "Course enquiry", "Other"];
 }
 
-export const PRIOR_BOOKINGS = ["No, this is my first time", "Yes, my second time", "Yes, my third time", "Yes, more than three times"];
-
 /** Social and website links a vendor can add. */
 export const LINK_FIELDS: [key: string, label: string, placeholder: string][] = [
   ["website", "Website", "https://"],

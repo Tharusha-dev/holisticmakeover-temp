@@ -5,11 +5,11 @@ import { z } from "zod";
 import { ActionError, run, type ActionResult } from "@/lib/auth";
 import { getCatalog } from "@/lib/catalog";
 import { sendBookingEmails } from "@/lib/bookings";
-import { clientIp, hashIp, logEvent, numberSetting, verifyCaptcha } from "@/lib/request";
+import { analyticsSessionId, clientIp, hashIp, logEvent, numberSetting, verifyCaptcha } from "@/lib/request";
 import { createAnonClient, createServiceClient } from "@/lib/supabase/server";
 import type { Json } from "@/lib/supabase/database.types";
 import { addDays, addMonths, colomboToday, isDate, toInstant } from "@/lib/time";
-import { bookingSchema, fieldIssues, firstIssue, type BookingInput } from "@/lib/validation";
+import { bookingSchema, fieldIssues, firstIssue, normalizeMobile, phoneSchema, type BookingInput } from "@/lib/validation";
 
 const uuid = z.uuid();
 
@@ -121,9 +121,7 @@ export async function submitBookingRequest(
         starts_at: startsAt,
         ends_at: endsAt,
         special_requirements: b.special_requirements || null,
-        prior_bookings: b.prior_bookings,
-        prior_bookings_count: b.prior_bookings === 3 ? b.prior_bookings_count! : null,
-        source_search: (b.source_search ?? null) as Json,
+        source_search: { ...(b.source_search ?? {}), tab: b.returning ? "returning" : "new" } as Json,
         ip_hash: ipHash,
       })
       .select("id, ref_no, created_at")
@@ -138,4 +136,86 @@ export async function submitBookingRequest(
     console.error(e);
     return { ok: false, error: "We could not send your request. Please try again." };
   }
+}
+
+export type Membership = {
+  tier: "silver" | "gold";
+  pct: number;
+  source: "tier" | "flash" | "none";
+  reason: string | null;
+  group: string | null;
+  loyaltyPartner: boolean;
+  flashPct: number | null;
+  rates: { silver: { event_services: number; event_prep: number }; gold: { event_services: number; event_prep: number } };
+  /** Gold progress, without any booking details */
+  progress: { verified: number; hasVenue: boolean; others: number; needOthers: number; windowMonths: number };
+};
+
+const membershipInput = z.object({
+  vendorId: z.uuid(),
+  email: z.email().max(254),
+  phone: z.string().max(30),
+  date: z.string().optional(),
+});
+
+/**
+ * The booking form's background check once email and mobile are filled in: the customer's tier and
+ * the discount this request would get. Only the tier, the % and a count come back, never booking
+ * details. Limited per hour per email + mobile and per device; the server applies the same rule
+ * again when the request is sent.
+ */
+export async function checkMembership(input: z.input<typeof membershipInput>): Promise<ActionResult<Membership | null>> {
+  return run(async () => {
+    const parsed = membershipInput.safeParse({ ...input, email: String(input.email ?? "").trim().toLowerCase() });
+    if (!parsed.success || phoneSchema.safeParse(parsed.data.phone).success === false) return { ok: true, data: null };
+    const { vendorId, email, phone } = parsed.data;
+    const date = isDate(parsed.data.date) ? parsed.data.date : null;
+
+    const svc = createServiceClient();
+    const [ip, sid, limit] = await Promise.all([clientIp(), analyticsSessionId(), numberSetting("tier_checks_per_hour", 10)]);
+    const device = hashIp(ip + "|" + (sid ?? ""));
+    const key = email + " " + normalizeMobile(phone);
+    const hourAgo = new Date(Date.now() - 3_600_000).toISOString();
+    const [{ count: byKey }, { count: byDevice }] = await Promise.all([
+      svc.from("tier_checks").select("id", { count: "exact", head: true }).eq("customer_key", key).gte("created_at", hourAgo),
+      svc.from("tier_checks").select("id", { count: "exact", head: true }).eq("device", device).gte("created_at", hourAgo),
+    ]);
+    if ((byKey ?? 0) >= limit || (byDevice ?? 0) >= limit) throw new ActionError("You have checked several times in the last hour. Your discount is still worked out when you send the request.");
+    await svc.from("tier_checks").insert({ customer_key: key, device });
+
+    const { data, error } = await svc.rpc("booking_quote", { p_vendor: vendorId, p_email: email, p_phone: phone, p_day: date ?? undefined });
+    if (error) throw error;
+    const q = data as unknown as {
+      tier: "silver" | "gold";
+      pct: number;
+      source: Membership["source"];
+      reason: string | null;
+      group: string | null;
+      loyalty_partner: boolean;
+      flash_pct: number | null;
+      rates: Membership["rates"];
+      progress: { verified: number; has_venue: boolean; others: number; need_others: number; window_months: number };
+    };
+    return {
+      ok: true,
+      data: {
+        tier: q.tier,
+        pct: Number(q.pct),
+        source: q.source,
+        // a block is never shown to the customer
+        reason: q.reason === "blocked" ? "hidden" : q.reason,
+        group: q.group,
+        loyaltyPartner: q.loyalty_partner,
+        flashPct: q.flash_pct == null ? null : Number(q.flash_pct),
+        rates: q.rates,
+        progress: {
+          verified: q.progress.verified,
+          hasVenue: q.progress.has_venue,
+          others: q.progress.others,
+          needOthers: q.progress.need_others,
+          windowMonths: q.progress.window_months,
+        },
+      },
+    };
+  });
 }

@@ -328,6 +328,39 @@ export type Database = {
           },
         ]
       }
+      blocked_customers: {
+        Row: {
+          blocked_at: string
+          blocked_by: string | null
+          id: number
+          kind: string
+          reason: string
+          unblocked_at: string | null
+          unblocked_by: string | null
+          value: string
+        }
+        Insert: {
+          blocked_at?: string
+          blocked_by?: string | null
+          id?: never
+          kind: string
+          reason: string
+          unblocked_at?: string | null
+          unblocked_by?: string | null
+          value: string
+        }
+        Update: {
+          blocked_at?: string
+          blocked_by?: string | null
+          id?: never
+          kind?: string
+          reason?: string
+          unblocked_at?: string | null
+          unblocked_by?: string | null
+          value?: string
+        }
+        Relationships: []
+      }
       booking_requests: {
         Row: {
           booking_value_lkr: number | null
@@ -340,16 +373,20 @@ export type Database = {
           customer_responded_at: string | null
           customer_response: string | null
           discount_pct: number
+          discount_removed_at: string | null
+          discount_removed_by: string | null
+          discount_removed_reason: string | null
           discount_source: string
           ends_at: string
           event_type: string
+          flash_offer_id: string | null
           id: string
           ip_hash: string | null
           location_detail: string | null
           location_id: number
           no_discount_reason: string | null
           occasion: string
-          prior_bookings: number
+          prior_bookings: number | null
           prior_bookings_count: number | null
           ref_no: string
           reminder_sent_at: string | null
@@ -381,16 +418,20 @@ export type Database = {
           customer_responded_at?: string | null
           customer_response?: string | null
           discount_pct?: number
+          discount_removed_at?: string | null
+          discount_removed_by?: string | null
+          discount_removed_reason?: string | null
           discount_source?: string
           ends_at: string
           event_type: string
+          flash_offer_id?: string | null
           id?: string
           ip_hash?: string | null
           location_detail?: string | null
           location_id: number
           no_discount_reason?: string | null
           occasion: string
-          prior_bookings: number
+          prior_bookings?: number | null
           prior_bookings_count?: number | null
           ref_no: string
           reminder_sent_at?: string | null
@@ -422,16 +463,20 @@ export type Database = {
           customer_responded_at?: string | null
           customer_response?: string | null
           discount_pct?: number
+          discount_removed_at?: string | null
+          discount_removed_by?: string | null
+          discount_removed_reason?: string | null
           discount_source?: string
           ends_at?: string
           event_type?: string
+          flash_offer_id?: string | null
           id?: string
           ip_hash?: string | null
           location_detail?: string | null
           location_id?: number
           no_discount_reason?: string | null
           occasion?: string
-          prior_bookings?: number
+          prior_bookings?: number | null
           prior_bookings_count?: number | null
           ref_no?: string
           reminder_sent_at?: string | null
@@ -453,6 +498,13 @@ export type Database = {
           vendor_type_id?: number
         }
         Relationships: [
+          {
+            foreignKeyName: "booking_requests_flash_fk"
+            columns: ["flash_offer_id"]
+            isOneToOne: false
+            referencedRelation: "flash_offers"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "booking_requests_location_id_fkey"
             columns: ["location_id"]
@@ -546,6 +598,30 @@ export type Database = {
         }
         Relationships: []
       }
+      customer_overrides: {
+        Row: {
+          customer_key: string
+          reason: string
+          set_at: string
+          set_by: string | null
+          tier: string
+        }
+        Insert: {
+          customer_key: string
+          reason: string
+          set_at?: string
+          set_by?: string | null
+          tier: string
+        }
+        Update: {
+          customer_key?: string
+          reason?: string
+          set_at?: string
+          set_by?: string | null
+          tier?: string
+        }
+        Relationships: []
+      }
       email_log: {
         Row: {
           attempts: number
@@ -628,6 +704,98 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      flash_offer_vendors: {
+        Row: {
+          invited_at: string
+          offer_id: string
+          pct: number | null
+          responded_at: string | null
+          status: string
+          vendor_id: string
+        }
+        Insert: {
+          invited_at?: string
+          offer_id: string
+          pct?: number | null
+          responded_at?: string | null
+          status?: string
+          vendor_id: string
+        }
+        Update: {
+          invited_at?: string
+          offer_id?: string
+          pct?: number | null
+          responded_at?: string | null
+          status?: string
+          vendor_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "flash_offer_vendors_offer_id_fkey"
+            columns: ["offer_id"]
+            isOneToOne: false
+            referencedRelation: "flash_offers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "flash_offer_vendors_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "admin_vendor_list"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "flash_offer_vendors_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "vendor_public"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "flash_offer_vendors_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "vendors"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      flash_offers: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          ended_at: string | null
+          ends_at: string
+          groups: string[]
+          id: string
+          max_pct: number
+          name: string
+          starts_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          ended_at?: string | null
+          ends_at: string
+          groups: string[]
+          id?: string
+          max_pct: number
+          name: string
+          starts_at: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          ended_at?: string | null
+          ends_at?: string
+          groups?: string[]
+          id?: string
+          max_pct?: number
+          name?: string
+          starts_at?: string
+        }
+        Relationships: []
       }
       languages: {
         Row: {
@@ -859,6 +1027,27 @@ export type Database = {
           },
         ]
       }
+      tier_checks: {
+        Row: {
+          created_at: string
+          customer_key: string
+          device: string
+          id: number
+        }
+        Insert: {
+          created_at?: string
+          customer_key: string
+          device: string
+          id?: never
+        }
+        Update: {
+          created_at?: string
+          customer_key?: string
+          device?: string
+          id?: never
+        }
+        Relationships: []
+      }
       type_attributes: {
         Row: {
           attribute_def_id: number
@@ -938,6 +1127,55 @@ export type Database = {
           },
           {
             foreignKeyName: "vendor_attributes_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "vendors"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      vendor_blackouts: {
+        Row: {
+          created_at: string
+          end_date: string
+          id: number
+          reason: string | null
+          start_date: string
+          vendor_id: string
+        }
+        Insert: {
+          created_at?: string
+          end_date: string
+          id?: never
+          reason?: string | null
+          start_date: string
+          vendor_id: string
+        }
+        Update: {
+          created_at?: string
+          end_date?: string
+          id?: never
+          reason?: string | null
+          start_date?: string
+          vendor_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vendor_blackouts_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "admin_vendor_list"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vendor_blackouts_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "vendor_public"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vendor_blackouts_vendor_id_fkey"
             columns: ["vendor_id"]
             isOneToOne: false
             referencedRelation: "vendors"
@@ -1158,6 +1396,7 @@ export type Database = {
           id: string
           links: Json
           listing_paid_until: string | null
+          loyalty_partner: boolean
           onboarded_at: string | null
           phone: string
           plan_id: number | null
@@ -1180,6 +1419,7 @@ export type Database = {
           id: string
           links?: Json
           listing_paid_until?: string | null
+          loyalty_partner?: boolean
           onboarded_at?: string | null
           phone: string
           plan_id?: number | null
@@ -1202,6 +1442,7 @@ export type Database = {
           id?: string
           links?: Json
           listing_paid_until?: string | null
+          loyalty_partner?: boolean
           onboarded_at?: string | null
           phone?: string
           plan_id?: number | null
@@ -1232,6 +1473,24 @@ export type Database = {
       }
     }
     Views: {
+      admin_customers: {
+        Row: {
+          blocked: boolean | null
+          customer_key: string | null
+          email: string | null
+          first_booking: string | null
+          has_venue: boolean | null
+          last_booking: string | null
+          mobile: string | null
+          name: string | null
+          requests: number | null
+          tier: string | null
+          tier_override: string | null
+          verified: number | null
+          verified_in_window: number | null
+        }
+        Relationships: []
+      }
       admin_vendor_list: {
         Row: {
           category_key: string | null
@@ -1275,6 +1534,7 @@ export type Database = {
           gender: string | null
           id: string | null
           links: Json | null
+          loyalty_partner: boolean | null
           profile_image_id: string | null
           type_key: string | null
           type_name: string | null
@@ -1296,9 +1556,74 @@ export type Database = {
     }
     Functions: {
       admin_analytics: { Args: never; Returns: Json }
+      admin_booking_stats: { Args: { p_type?: string }; Returns: Json }
       admin_change_vendor_type: {
         Args: { p_type: number; p_vendor: string }
         Returns: undefined
+      }
+      admin_create_flash_offer: {
+        Args: {
+          p_ends_at: string
+          p_groups: string[]
+          p_max_pct: number
+          p_name: string
+          p_starts_at: string
+        }
+        Returns: string
+      }
+      admin_remove_discount: {
+        Args: { p_id: string; p_reason: string }
+        Returns: {
+          booking_value_lkr: number | null
+          created_at: string
+          customer_email: string
+          customer_key: string | null
+          customer_mobile: string | null
+          customer_name: string
+          customer_phone: string
+          customer_responded_at: string | null
+          customer_response: string | null
+          discount_pct: number
+          discount_removed_at: string | null
+          discount_removed_by: string | null
+          discount_removed_reason: string | null
+          discount_source: string
+          ends_at: string
+          event_type: string
+          flash_offer_id: string | null
+          id: string
+          ip_hash: string | null
+          location_detail: string | null
+          location_id: number
+          no_discount_reason: string | null
+          occasion: string
+          prior_bookings: number | null
+          prior_bookings_count: number | null
+          ref_no: string
+          reminder_sent_at: string | null
+          returning_count: number
+          review_note: string | null
+          review_reason: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          shared_contact: boolean
+          source_search: Json | null
+          special_requirements: string | null
+          standard_fee_lkr: number | null
+          starts_at: string
+          status: string
+          status_changed_at: string
+          tier: string
+          vendor_confirmed_at: string | null
+          vendor_id: string
+          vendor_type_id: number
+        }
+        SetofOptions: {
+          from: "*"
+          to: "booking_requests"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       admin_review_booking: {
         Args: { p_id: string; p_note?: string; p_verified: boolean }
@@ -1313,16 +1638,20 @@ export type Database = {
           customer_responded_at: string | null
           customer_response: string | null
           discount_pct: number
+          discount_removed_at: string | null
+          discount_removed_by: string | null
+          discount_removed_reason: string | null
           discount_source: string
           ends_at: string
           event_type: string
+          flash_offer_id: string | null
           id: string
           ip_hash: string | null
           location_detail: string | null
           location_id: number
           no_discount_reason: string | null
           occasion: string
-          prior_bookings: number
+          prior_bookings: number | null
           prior_bookings_count: number | null
           ref_no: string
           reminder_sent_at: string | null
@@ -1363,6 +1692,15 @@ export type Database = {
         Args: { p_answer: string; p_token: string }
         Returns: string
       }
+      booking_quote: {
+        Args: {
+          p_day?: string
+          p_email: string
+          p_phone: string
+          p_vendor: string
+        }
+        Returns: Json
+      }
       booking_set_status: {
         Args: { p_fee?: number; p_id: string; p_status: string }
         Returns: {
@@ -1376,16 +1714,20 @@ export type Database = {
           customer_responded_at: string | null
           customer_response: string | null
           discount_pct: number
+          discount_removed_at: string | null
+          discount_removed_by: string | null
+          discount_removed_reason: string | null
           discount_source: string
           ends_at: string
           event_type: string
+          flash_offer_id: string | null
           id: string
           ip_hash: string | null
           location_detail: string | null
           location_id: number
           no_discount_reason: string | null
           occasion: string
-          prior_bookings: number
+          prior_bookings: number | null
           prior_bookings_count: number | null
           ref_no: string
           reminder_sent_at: string | null
@@ -1414,6 +1756,7 @@ export type Database = {
         }
       }
       bookings_expire_unanswered: { Args: never; Returns: number }
+      flash_live: { Args: never; Returns: Json }
       is_admin: { Args: never; Returns: boolean }
       search_vendors: {
         Args: {
@@ -1427,10 +1770,12 @@ export type Database = {
         }
         Returns: {
           display_name: string
+          flash_pct: number
           highlights: string[]
           id: string
           languages: string[]
           locations: string[]
+          loyalty_partner: boolean
           profile_image_id: string
           total_count: number
           type_key: string
@@ -1438,6 +1783,19 @@ export type Database = {
           username: string
           verified: boolean
         }[]
+      }
+      vendor_blackout_dates: {
+        Args: { p_from?: string; p_to?: string; p_vendor: string }
+        Returns: {
+          end_date: string
+          reason: string
+          start_date: string
+        }[]
+      }
+      vendor_flash_pct: { Args: { p_vendor: string }; Returns: number }
+      vendor_flash_respond: {
+        Args: { p_join: boolean; p_offer: string; p_pct?: number }
+        Returns: undefined
       }
       vendor_free_windows: {
         Args: { p_from: string; p_to: string; p_vendor: string }

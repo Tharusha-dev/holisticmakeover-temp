@@ -13,6 +13,7 @@ export default function DatePicker({
   month,
   value,
   days,
+  blackout,
   loading,
   canPrev,
   canNext,
@@ -22,6 +23,8 @@ export default function DatePicker({
   month: string; // YYYY-MM
   value: string;
   days: Record<string, DayState>;
+  /** the vendor's blackout dates: still bookable, marked "no discount" */
+  blackout?: Set<string>;
   loading: boolean;
   canPrev: boolean;
   canNext: boolean;
@@ -72,10 +75,10 @@ export default function DatePicker({
               key={d}
               type="button"
               data-d={d}
-              className={st === "partial" ? "partial" : undefined}
+              className={[st === "partial" && "partial", blackout?.has(d) && "bo"].filter(Boolean).join(" ") || undefined}
               disabled={disabled}
               aria-pressed={value === d}
-              aria-label={formatDate(d, true) + (st === "blocked" || !st ? ", not available" : st === "partial" ? ", partly available" : "")}
+              aria-label={formatDate(d, true) + (st === "blocked" || !st ? ", not available" : st === "partial" ? ", partly available" : "") + (blackout?.has(d) ? ", blackout date: no discount" : "")}
               onClick={() => onPick(d)}
               onKeyDown={(e) => {
                 const k = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key];
@@ -103,6 +106,12 @@ export default function DatePicker({
           <i style={{ background: "transparent", border: "1px solid var(--line)" }} />
           Not available
         </span>
+        {!!blackout?.size && (
+          <span>
+            <i style={{ background: "var(--blocked)" }} />
+            Blackout date: no discount
+          </span>
+        )}
       </div>
     </div>
   );

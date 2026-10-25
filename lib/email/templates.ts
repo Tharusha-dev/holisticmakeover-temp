@@ -78,11 +78,18 @@ export type BookingEmail = {
   location_detail: string;
   when: string;
   special_requirements: string;
-  prior_bookings: string;
+  /** Silver or Gold */
+  tier: string;
+  /** "Returning client · 3rd booking with you", "Flash offer" */
+  flags: string;
+  /** for the vendor: "Discount due: 12% of your standard fee" */
+  discount_due: string;
+  /** for the customer: "12% (Gold)" */
+  discount: string;
   received: string;
 };
 
-function bookingRows(b: BookingEmail): [string, unknown][] {
+function bookingRows(b: BookingEmail, forCustomer = false): [string, unknown][] {
   return [
     ["Booking ID", b.ref_no],
     ["Customer", b.customer_name],
@@ -92,13 +99,19 @@ function bookingRows(b: BookingEmail): [string, unknown][] {
     ["Type of event", b.event_type],
     ["Date and time", b.when],
     ["Location", b.location + (b.location_detail ? ", " + b.location_detail : "")],
-    ["Booked this vendor before?", b.prior_bookings],
     ["Special requirements", b.special_requirements || "None"],
+    ...(forCustomer
+      ? ([["Your discount", b.discount + (b.discount.startsWith("No") || b.discount.startsWith("Blackout") ? "" : " off the vendor's standard fee")]] as [string, unknown][])
+      : ([
+          ["Customer tier", b.tier],
+          ["Flags", b.flags || "None"],
+          ["Discount", b.discount_due],
+        ] as [string, unknown][])),
     ["Received", b.received],
   ];
 }
 
-const bookingText = (b: BookingEmail) => bookingRows(b).map(([k, v]) => `${k}: ${v}`);
+const bookingText = (b: BookingEmail, forCustomer = false) => bookingRows(b, forCustomer).map(([k, v]) => `${k}: ${v}`);
 
 export type Templates = {
   booking_vendor: BookingEmail & { dashboard_url: string };
@@ -155,7 +168,7 @@ export const TEMPLATES: { [K in TemplateName]: (d: Templates[K]) => Rendered } =
     subject: `Your tentative booking request to ${b.vendor_name} — ${b.ref_no}`,
     html: layout(
       "Your tentative booking request",
-      html`${h1("We sent your request")}${p(`Thank you, ${b.customer_name}. Your tentative booking request has been sent to ${b.vendor_name}. The vendor will contact you directly to agree the details.`)}${p(html`Your Booking ID is <strong>${b.ref_no}</strong>. Keep this Booking ID: you will need it if you contact us about this booking.`)}${facts(bookingRows(b))}
+      html`${h1("We sent your request")}${p(`Thank you, ${b.customer_name}. Your tentative booking request has been sent to ${b.vendor_name}. The vendor will contact you directly to agree the details.`)}${p(html`Your Booking ID is <strong>${b.ref_no}</strong>. Keep this Booking ID: you will need it if you contact us about this booking.`)}${facts(bookingRows(b, true))}
 <h2 style="font-size:17px;margin:20px 0 8px">${b.notice.title}</h2>${p(b.notice.lead)}${b.notice.items.map(([t, d]) => html`<p style="margin:0 0 10px"><strong>${t}.</strong> ${d}</p>`)}
 ${small(`Questions? Write to ${b.support_email}.`)}`,
     ),
@@ -165,7 +178,7 @@ ${small(`Questions? Write to ${b.support_email}.`)}`,
       `The vendor will contact you directly to agree the details.`,
       `Your Booking ID is ${b.ref_no}. Keep this Booking ID.`,
       "",
-      ...bookingText(b),
+      ...bookingText(b, true),
       "",
       b.notice.title,
       ...b.notice.items.map(([t, d]) => `- ${t}. ${d}`),

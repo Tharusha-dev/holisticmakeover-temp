@@ -1,14 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { getFreeWindows, logBookClick, submitBookingRequest } from "@/app/actions/public";
+import { checkMembership, getFreeWindows, logBookClick, submitBookingRequest, type Membership } from "@/app/actions/public";
 import { CloseIcon } from "@/components/site/icons";
 import { Field } from "@/components/ui/form";
 import Turnstile from "@/components/ui/Turnstile";
 import type { Location } from "@/lib/catalog-types";
-import { OCCASIONS, PRIOR_BOOKINGS } from "@/lib/content";
+import { OCCASIONS } from "@/lib/content";
+import { pct } from "@/lib/discount-labels";
 import { TURNSTILE_SITE_KEY } from "@/lib/env";
-import { addMonths, colomboTime, colomboToday, formatDate, isDate, minutes } from "@/lib/time";
+import { addDays, addMonths, colomboTime, colomboToday, formatDate, isDate, minutes } from "@/lib/time";
 import { endOptions, isFullDay, startOptions, type Windows } from "@/lib/windows";
 import DatePicker, { type DayState } from "./DatePicker";
 import DayTimePicker from "./DayTimePicker";
@@ -21,7 +22,16 @@ type Props = {
   eventTypes: string[];
   locations: Location[];
   prefill: { date: string; start: string; end: string; loc: string };
+  /** the vendor's blackout dates (no discount on these days) */
+  blackouts: { start_date: string; end_date: string; reason: string | null }[];
 };
+
+/** Every day covered by the blackout ranges. */
+function blackoutDays(list: Props["blackouts"]) {
+  const out = new Set<string>();
+  for (const b of list) for (let d = b.start_date; d <= b.end_date; d = addDays(d, 1)) out.add(d);
+  return out;
+}
 
 /** The profile's booking card. "Request tentative booking" opens the section 7 form in a pop-up. */
 export default function BookingPanel(props: Props) {
@@ -125,8 +135,10 @@ function Confirmation({ vendorName, refNo, onClose }: { vendorName: string; refN
   );
 }
 
-function BookingForm({ vendorId, vendorName, eventTypes, locations, prefill, onDone }: Props & { onDone: (ref: string) => void }) {
+function BookingForm({ vendorId, vendorName, eventTypes, locations, prefill, blackouts, onDone }: Props & { onDone: (ref: string) => void }) {
   const today = useMemo(() => colomboToday(), []);
+  const blackout = useMemo(() => blackoutDays(blackouts), [blackouts]);
+  const [tab, setTab] = useState<"new" | "returning">("new");
   const [month, setMonth] = useState((isDate(prefill.date) && prefill.date >= today ? prefill.date : today).slice(0, 7));
   const [windows, setWindows] = useState<Record<string, Windows>>({});
   const [loading, setLoading] = useState(true);
@@ -144,8 +156,6 @@ function BookingForm({ vendorId, vendorName, eventTypes, locations, prefill, onD
     start: "",
     end: "",
     special_requirements: "",
-    prior_bookings: "",
-    prior_bookings_count: "",
   });
   const [captcha, setCaptcha] = useState("");
   const [captchaReset, setCaptchaReset] = useState(0);
@@ -210,7 +220,6 @@ function BookingForm({ vendorId, vendorName, eventTypes, locations, prefill, onD
     if (!f.occasion) errs.occasion = "Choose the occasion.";
     if (!eventType.trim()) errs.event_type = "Choose or type the type of event.";
     if (!f.location_id) errs.location_id = "Choose the event location.";
-    if (f.prior_bookings === "") errs.prior_bookings = "Please answer this question.";
     if (TURNSTILE_SITE_KEY && !captcha) errs._ = "Please complete the security check.";
     setErrors(errs);
     if (Object.keys(errs).length) {
@@ -233,8 +242,7 @@ function BookingForm({ vendorId, vendorName, eventTypes, locations, prefill, onD
       start: f.start,
       end: f.end,
       special_requirements: f.special_requirements,
-      prior_bookings: Number(f.prior_bookings),
-      prior_bookings_count: f.prior_bookings === "3" ? Number(f.prior_bookings_count) : undefined,
+      returning: tab === "returning",
       captcha,
       source_search: Object.fromEntries(Object.entries(prefill).filter(([, v]) => v)),
     }).catch(() => ({ ok: false as const, error: "We could not send your request. Please try again.", fields: undefined }));
@@ -267,6 +275,7 @@ function BookingForm({ vendorId, vendorName, eventTypes, locations, prefill, onD
               month={month}
               value={f.date}
               days={dayStates}
+              blackout={blackout}
               loading={loading}
               canPrev={month > today.slice(0, 7)}
               canNext={month < horizon.slice(0, 7)}
@@ -284,6 +293,11 @@ function BookingForm({ vendorId, vendorName, eventTypes, locations, prefill, onD
                 <p className="mt0" style={{ fontWeight: 700 }}>
                   {formatDate(f.date, true)}
                 </p>
+                {blackout.has(f.date) && (
+                  <div className="alert err" role="status" style={{ marginBottom: 12 }}>
+                    <strong>This is a blackout date for this vendor,</strong> so discounts do not apply. You can still request the booking.
+                  </div>
+                )}
                 <DayTimePicker
                   windows={windows[f.date] ?? []}
                   earliest={earliestOn(f.date)}
@@ -309,6 +323,17 @@ function BookingForm({ vendorId, vendorName, eventTypes, locations, prefill, onD
 
       <section className="book-sec fm">
         <h3>2. Your details</h3>
+        <div className="seg" role="tablist" aria-label="Have you booked through eventvendors.lk before?">
+          <button type="button" role="tab" aria-selected={tab === "new"} onClick={() => setTab("new")}>
+            I am new
+          </button>
+          <button type="button" role="tab" aria-selected={tab === "returning"} onClick={() => setTab("returning")}>
+            Already booked any vendor before via eventvendors.lk
+          </button>
+        </div>
+        {tab === "returning" && (
+          <p className="small muted mt0">Use the same email and mobile number as your earlier bookings. We find them for you; no Booking IDs or password needed.</p>
+        )}
         <div className="fm-row">
           <Field id="customer_name" label="Your name" required error={errors.customer_name}>
             <input id="customer_name" type="text" autoComplete="name" value={f.customer_name} onChange={(e) => set({ customer_name: e.target.value })} />
@@ -320,6 +345,7 @@ function BookingForm({ vendorId, vendorName, eventTypes, locations, prefill, onD
         <Field id="customer_email" label="Email" required hint="We send you a copy of your request." error={errors.customer_email}>
           <input id="customer_email" type="email" autoComplete="email" value={f.customer_email} onChange={(e) => set({ customer_email: e.target.value })} />
         </Field>
+        <MembershipNotice vendorId={vendorId} email={f.customer_email} phone={f.customer_phone} tab={tab} isBlackout={!!f.date && blackout.has(f.date)} />
       </section>
 
       <section className="book-sec fm">
@@ -376,34 +402,13 @@ function BookingForm({ vendorId, vendorName, eventTypes, locations, prefill, onD
         <Field id="special_requirements" label="Special requirements" hint={`Optional. ${f.special_requirements.length} / 2,000`} error={errors.special_requirements}>
           <textarea id="special_requirements" maxLength={2000} rows={4} value={f.special_requirements} onChange={(e) => set({ special_requirements: e.target.value })} />
         </Field>
-        <div className="fm-row">
-          <Field id="prior_bookings" label="Booked this vendor before?" required error={errors.prior_bookings}>
-            <select id="prior_bookings" value={f.prior_bookings} onChange={(e) => set({ prior_bookings: e.target.value })}>
-              <option value="">Choose</option>
-              {PRIOR_BOOKINGS.map((o, i) => (
-                <option key={o} value={i}>
-                  {o}
-                </option>
-              ))}
-            </select>
-          </Field>
-          {f.prior_bookings === "3" && (
-            <Field id="prior_bookings_count" label="How many times?" required hint="4 or more" error={errors.prior_bookings_count}>
-              <input
-                id="prior_bookings_count"
-                type="number"
-                min={4}
-                max={999}
-                inputMode="numeric"
-                value={f.prior_bookings_count}
-                onChange={(e) => set({ prior_bookings_count: e.target.value })}
-              />
-            </Field>
-          )}
-        </div>
       </section>
 
       <div className="book-foot">
+        <div className="alert warn small">
+          This sends a <strong>tentative booking request</strong>. No payment is taken. Member discounts come off the vendor&apos;s standard fee and do not apply on the
+          vendor&apos;s blackout dates. No account or password needed.
+        </div>
         <Turnstile onToken={setCaptcha} resetKey={captchaReset} />
         {formError && (
           <div className="alert err" role="alert">
@@ -416,5 +421,64 @@ function BookingForm({ vendorId, vendorName, eventTypes, locations, prefill, onD
         <p className="small muted mt0">Not a confirmed booking, and no payment is taken. Your details go only to {vendorName} and the eventvendors.lk admin.</p>
       </div>
     </form>
+  );
+}
+
+const looksComplete = (email: string, phone: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim()) && phone.replace(/\D/g, "").length >= 9;
+
+/**
+ * The tier message above the submit button. Checked in the background once email and mobile are
+ * filled in; the server decides Silver or Gold (on either tab) and applies the same rule on send.
+ */
+function MembershipNotice({ vendorId, email, phone, tab, isBlackout }: { vendorId: string; email: string; phone: string; tab: "new" | "returning"; isBlackout: boolean }) {
+  const [m, setM] = useState<{ key: string; data: Membership | null; error?: string } | null>(null);
+  const key = email.trim().toLowerCase() + " " + phone.replace(/\D/g, "");
+  const ready = looksComplete(email, phone);
+
+  useEffect(() => {
+    if (!ready || m?.key === key) return;
+    const t = setTimeout(() => {
+      checkMembership({ vendorId, email, phone })
+        .then((r) => setM({ key, data: r.ok ? (r.data ?? null) : null, error: r.ok ? undefined : r.error }))
+        .catch(() => setM({ key, data: null }));
+    }, 700);
+    return () => clearTimeout(t);
+  }, [ready, key, m?.key, vendorId, email, phone]);
+
+  if (!ready) return null;
+  if (isBlackout) return null; // the blackout notice under the date says it all
+  if (!m || m.key !== key) return <div className="tier-msg pending" aria-live="polite">Checking your membership…</div>;
+  if (m.error) return <p className="small muted">{m.error}</p>;
+  const d = m.data;
+  if (!d || d.reason === "hidden") return null;
+  if (d.reason === "no_group") return null;
+
+  if (d.source === "flash") {
+    return (
+      <div className="tier-msg flash" aria-live="polite">
+        <strong>Flash offer: you get {pct(d.pct)} off this vendor&apos;s standard fee.</strong>
+        <div>This replaces your Silver or Gold discount because it is higher. It does not apply on the vendor&apos;s blackout dates.</div>
+      </div>
+    );
+  }
+
+  const r = d.rates[d.tier];
+  const p = d.progress;
+  return (
+    <div className={"tier-msg " + d.tier} aria-live="polite">
+      <strong>Congratulations, you are a {d.tier === "gold" ? "Gold" : "Silver"} member.</strong>
+      <div>
+        You are eligible for {pct(r.event_services)} off event service vendors and {pct(r.event_prep)} off event prep vendors.
+      </div>
+      {!d.loyaltyPartner && <div className="small">This vendor does not give member discounts.</div>}
+      {d.reason === "before_start" && <div className="small">Member discounts have not started yet.</div>}
+      {tab === "returning" && d.tier === "silver" && (
+        <div className="small" style={{ marginTop: 6 }}>
+          {p.verified === 0
+            ? "We could not find verified bookings for this email and mobile. Use the same email and mobile as before."
+            : `We found ${p.verified} verified booking${p.verified === 1 ? "" : "s"} in the last ${p.windowMonths} months. Gold needs a venue booking ${p.hasVenue ? "✓" : "(not yet)"} plus ${p.needOthers} more (${Math.min(p.others, p.needOthers)} of ${p.needOthers}).`}
+        </div>
+      )}
+    </div>
   );
 }

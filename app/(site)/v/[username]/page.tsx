@@ -12,7 +12,9 @@ import { getCatalog } from "@/lib/catalog";
 import { categoryByKey, typeById, type Catalog } from "@/lib/catalog-types";
 import { COORDINATOR, eventTypesFor, LINK_FIELDS, noticeFor } from "@/lib/content";
 import { imageUrl } from "@/lib/image-url";
-import { createClient } from "@/lib/supabase/server";
+import { createAnonClient, createClient } from "@/lib/supabase/server";
+import { pct } from "@/lib/discount-labels";
+import { formatDate } from "@/lib/time";
 import { getOverview, getPublicProfile, getVendorRecord, type ProfileData } from "@/lib/vendors";
 import { SkProfilePage } from "@/components/ui/Skeleton";
 
@@ -63,6 +65,13 @@ async function Profile({ params, searchParams }: PageProps<"/v/[username]">) {
     loc: typeof sp.loc === "string" ? sp.loc : "",
   };
 
+  const anon = createAnonClient();
+  const [{ data: blackouts }, { data: flashPct }] = await Promise.all([
+    anon.rpc("vendor_blackout_dates", { p_vendor: profile.id }),
+    anon.rpc("vendor_flash_pct", { p_vendor: profile.id }),
+  ]);
+  const discounts = profile.loyaltyPartner && (cat.key === "event_services" || cat.key === "event_prep");
+
   return (
     <>
       {previewStatus && (
@@ -104,6 +113,8 @@ async function Profile({ params, searchParams }: PageProps<"/v/[username]">) {
             </div>
             <div className="inline" style={{ marginTop: 10 }}>
               <VerifiedBadge verified={profile.verified} />
+              {flashPct != null && <span className="badge f-flash">Flash offer: {pct(Number(flashPct))} off</span>}
+              {discounts && <span className="badge t-gold">Member discounts</span>}
             </div>
           </div>
         </section>
@@ -155,7 +166,22 @@ async function Profile({ params, searchParams }: PageProps<"/v/[username]">) {
               eventTypes={eventTypesFor(cat.key)}
               locations={catalog.locations.filter((l) => !l.hidden && (!l.isOnline || cat.allowsOnline))}
               prefill={prefill}
+              blackouts={blackouts ?? []}
             />
+            {!!blackouts?.length && (
+              <section className="panel">
+                <h2>Discount blackout dates</h2>
+                <p className="small muted mt0">Member and flash discounts do not apply on these dates. You can still request a booking.</p>
+                <ul className="bo-list">
+                  {blackouts.map((b) => (
+                    <li key={b.start_date}>
+                      {b.start_date === b.end_date ? formatDate(b.start_date) : formatDate(b.start_date) + " to " + formatDate(b.end_date)}
+                      {b.reason && <span className="muted"> · {b.reason}</span>}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
           </aside>
         </div>
       </div>

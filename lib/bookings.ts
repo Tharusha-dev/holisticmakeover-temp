@@ -1,6 +1,7 @@
 import "server-only";
 import type { CategoryKey } from "@/lib/catalog-types";
-import { noticeFor, PRIOR_BOOKINGS } from "@/lib/content";
+import { noticeFor } from "@/lib/content";
+import { discountDue, discountLabel, ordinal, TIER_LABELS } from "@/lib/discount-labels";
 import { adminRecipients, deliverEmail, queueEmail, sendEmail, supportEmail } from "@/lib/email/send";
 import type { BookingEmail, BookingStep } from "@/lib/email/templates";
 import { SITE_URL } from "@/lib/env";
@@ -38,7 +39,12 @@ export async function bookingEmailData(requestId: string) {
     location_detail: r.location_detail ?? "",
     when: formatRange(r.starts_at, r.ends_at) + " (Sri Lanka time)",
     special_requirements: r.special_requirements ?? "",
-    prior_bookings: PRIOR_BOOKINGS[r.prior_bookings] + (r.prior_bookings === 3 ? ` (${r.prior_bookings_count} times)` : ""),
+    tier: TIER_LABELS[r.tier] ?? r.tier,
+    flags: [r.returning_count > 0 && `Returning client · ${ordinal(r.returning_count + 1)} booking with you`, r.discount_source === "flash" && "Flash offer"]
+      .filter(Boolean)
+      .join(" · "),
+    discount_due: discountDue(r),
+    discount: discountLabel(r),
     received: formatStamp(r.created_at),
   };
   return { request: r, vendor: v, data };

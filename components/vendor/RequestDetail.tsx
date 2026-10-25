@@ -1,6 +1,6 @@
 import { BookingStatusBadge } from "@/components/ui/badges";
 import { formatLkr } from "@/lib/catalog-types";
-import { PRIOR_BOOKINGS, REVIEW_REASONS } from "@/lib/content";
+import { REVIEW_REASONS } from "@/lib/content";
 import { discountLabel } from "@/lib/discount-labels";
 import type { Database } from "@/lib/supabase/database.types";
 import { formatRange, formatStamp } from "@/lib/time";
@@ -20,9 +20,8 @@ export default function RequestDetail({ r }: { r: Row }) {
     ["Type of event", r.event_type],
     ["Date and time", formatRange(r.starts_at, r.ends_at) + " (Sri Lanka time)"],
     ["Location", (r.locations ? r.locations.name : "") + (r.location_detail ? ", " + r.location_detail : "")],
-    ["Booked before?", PRIOR_BOOKINGS[r.prior_bookings] + (r.prior_bookings === 3 ? ` (${r.prior_bookings_count} times)` : "")],
     ["Special requirements", r.special_requirements || "None"],
-    ["Discount", discountLabel(r)],
+    ["Discount", discountLabel(r) + (r.discount_removed_reason ? " · " + r.discount_removed_reason : "")],
     ...(r.standard_fee_lkr
       ? ([
           ["Standard fee", formatLkr(r.standard_fee_lkr)],
