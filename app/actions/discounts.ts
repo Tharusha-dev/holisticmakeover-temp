@@ -56,7 +56,8 @@ export async function adminSaveDiscountSettings(input: Record<string, string>): 
     const catalog = await getCatalog();
     if (!catalog.types.some((t) => t.key === s.gold_required_type)) throw new ActionError("Choose the category Gold must include.");
     if (s.confirm_reminder_day >= s.confirm_link_days) throw new ActionError("The reminder must go before the link expires.");
-    check(await sb.from("settings").upsert(Object.entries(s).map(([key, value]) => ({ key, value: value as Json }))));
+    // settings.value is NOT NULL: a blank setting is stored as "" (the database helpers read "" as "not set")
+    check(await sb.from("settings").upsert(Object.entries(s).map(([key, value]) => ({ key, value: (value ?? "") as Json }))));
     return { ok: true, message: "Settings saved. Every change is logged with the admin's name and time." };
   });
 }
