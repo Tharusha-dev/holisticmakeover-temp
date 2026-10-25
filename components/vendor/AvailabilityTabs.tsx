@@ -9,11 +9,11 @@ export default function AvailabilityTabs({ vendorId, requestHref, initial = "cal
   const [tab, setTab] = useState(initial);
   return (
     <div className="stack">
-      <div className="seg2" role="tablist" aria-label="Availability">
-        <button type="button" role="tab" aria-pressed={tab === "calendar"} aria-selected={tab === "calendar"} onClick={() => setTab("calendar")}>
+      <div className="seg2" role="group" aria-label="Availability">
+        <button type="button" aria-pressed={tab === "calendar"} onClick={() => setTab("calendar")}>
           Calendar
         </button>
-        <button type="button" role="tab" aria-pressed={tab === "blackouts"} aria-selected={tab === "blackouts"} onClick={() => setTab("blackouts")}>
+        <button type="button" aria-pressed={tab === "blackouts"} onClick={() => setTab("blackouts")}>
           Blackout dates
         </button>
       </div>

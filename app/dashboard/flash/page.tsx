@@ -6,6 +6,10 @@ import { formatStamp } from "@/lib/time";
 
 type Offer = { id: string; name: string; starts_at: string; ends_at: string; ended_at: string | null; max_pct: number };
 
+function offerState(o: Offer, now = Date.now()) {
+  return o.ended_at || new Date(o.ends_at).getTime() <= now ? "ended" : new Date(o.starts_at).getTime() <= now ? "live" : "upcoming";
+}
+
 /** Flash offers this vendor is invited to: join (with their own %) or skip until the offer starts. */
 export default async function FlashPage() {
   const user = await requireVendorPage("/dashboard/flash");
@@ -15,10 +19,7 @@ export default async function FlashPage() {
     .select("status, pct, flash_offers(id, name, starts_at, ends_at, ended_at, max_pct)")
     .eq("vendor_id", user.id)
     .order("invited_at", { ascending: false });
-  const now = Date.now();
   const rows = (data ?? []).map((r) => ({ ...r, o: r.flash_offers as unknown as Offer }));
-  const state = (o: Offer) =>
-    o.ended_at || new Date(o.ends_at).getTime() <= now ? "ended" : new Date(o.starts_at).getTime() <= now ? "live" : "upcoming";
 
   return (
     <div className="stack">
@@ -28,7 +29,7 @@ export default async function FlashPage() {
       </div>
       {!rows.length && <div className="empty-s">No flash offers yet. When the eventvendors.lk team runs one for your group, it appears here and we email you.</div>}
       {rows.map(({ o, status, pct: mine }) => {
-        const st = state(o);
+        const st = offerState(o);
         return (
           <section key={o.id} className={"panel stack" + (st === "upcoming" ? " flash-card" : "")}>
             <div className="row-between">
