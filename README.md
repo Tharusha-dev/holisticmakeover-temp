@@ -24,7 +24,7 @@ pnpm dev
 | `RESEND_API_KEY`, `EMAIL_FROM` | sending email. Without it every email is logged with status `skipped` and printed to the server console (links included) |
 | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_IMAGES_API_TOKEN`, `NEXT_PUBLIC_CF_IMAGES_HASH` | Cloudflare Images. Without them uploads go to the `vendor-images` Supabase Storage bucket |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | captcha on the booking form (skipped when unset) |
-| `CRON_SECRET` | protects `/api/cron/*` (Vercel Cron sends it) |
+| `CRON_SECRET` | protects `/api/cron/*`; Supabase pg_cron sends it (the same value is stored in Supabase Vault, see Scheduled jobs) |
 | `IP_HASH_SALT` | hashing customer IPs |
 
 ## Database
@@ -102,7 +102,22 @@ The suite seeds its own users and data (emails on `@e2e.eventvendors.test`, name
 
 ## Scheduled jobs
 
-`vercel.json`: `/api/cron/emails` every 10 minutes (retries failed emails 3 times with back-off) and `/api/cron/reminders` daily (expiry reminders 14 days and 1 day before `listing_paid_until`, and the one booking confirmation reminder on day 3). pg_cron deletes expired sign-up drafts and old tier checks daily, and hourly moves confirmed bookings whose 14-day link expired unanswered to review.
+Every schedule runs in Supabase with pg_cron (nothing in Vercel, so Vercel Hobby is fine):
+
+| Job | When | What |
+|---|---|---|
+| `app-cron-emails` | every 10 minutes | calls `POST /api/cron/emails`: retries failed emails (3 retries with back-off) |
+| `app-cron-reminders` | daily 02:30 UTC (08:00 Sri Lanka) | calls `POST /api/cron/reminders`: the booking confirmation reminder on day 3, listing expiry reminders 14 days and 1 day before `listing_paid_until` |
+| `bookings-expire-unanswered` | hourly | confirmed bookings whose 14-day link expired unanswered go to Bookings to review |
+| `signup-drafts-cleanup`, `tier-checks-cleanup`, `cron-history-cleanup` | daily | delete expired sign-up drafts, old tier checks and pg_cron history older than 14 days |
+
+The two `app-cron-*` jobs call the app through pg_net. Give them the production URL and the `CRON_SECRET` (the same value as on Vercel) once, in the Supabase SQL editor:
+
+```sql
+select private.set_app_cron('https://eventvendors.lk', '<CRON_SECRET>');
+```
+
+Until then they do nothing. Check them with `select * from cron.job_run_details order by start_time desc limit 20;` and the app's answers with `select id, status_code, content from net._http_response order by created desc limit 20;`.
 
 ## Routes
 

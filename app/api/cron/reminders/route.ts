@@ -9,11 +9,11 @@ import { formatDay } from "@/lib/time";
 import { expireVendor } from "@/lib/vendors";
 
 /**
- * Daily: listing expiry reminders 14 days and 1 day before listing_paid_until (each sent once per
+ * Daily (pg_cron, 08:00 in Sri Lanka): listing expiry reminders 14 days and 1 day before listing_paid_until (each sent once per
  * period), refresh of cached profiles whose listing ended in the last day, and the booking
  * confirmation reminder (once, on day 3) plus moving unanswered links past 14 days to review.
  */
-export async function GET(request: Request) {
+export async function POST(request: Request) {
   if (!cronAuthorized(request)) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const svc = createServiceClient();
   const now = Date.now();
@@ -77,3 +77,6 @@ export async function GET(request: Request) {
 
   return NextResponse.json({ sent, refreshed: ended?.length ?? 0, reminded, to_review: toReview ?? 0 });
 }
+
+/** Also callable with GET (by hand, or from another scheduler). */
+export const GET = POST;
