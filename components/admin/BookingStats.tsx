@@ -36,7 +36,7 @@ export default async function BookingStats({ type }: { type: string }) {
           <label htmlFor="bs-type" className="small muted">
             Vendor type
           </label>
-          <select id="bs-type" name="type" defaultValue={t?.key ?? ""}>
+          <select className="in in-sm" style={{ width: "auto" }} id="bs-type" name="type" defaultValue={t?.key ?? ""}>
             <option value="">All types</option>
             {catalog.categories.map((c) => (
               <optgroup key={c.key} label={c.name}>

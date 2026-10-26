@@ -19,7 +19,7 @@ export default function RemoveDiscount({ id }: { id: string }) {
     );
   return (
     <div className="stack" style={{ gap: 8 }}>
-      <input aria-label="Reason" placeholder="Reason (logged)" value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
+      <input className="in in-sm" aria-label="Reason" placeholder="Reason (logged)" value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
       <div className="inline">
         <button type="button" className="btn-d btn-sm" disabled={pending || reason.trim().length < 3} onClick={() => run(() => adminRemoveDiscount({ id, reason }), (r) => r.ok && router.refresh())}>
           Remove discount

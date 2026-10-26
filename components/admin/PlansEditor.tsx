@@ -49,23 +49,23 @@ function PlanRow({ plan }: { plan: Plan }) {
         {addon && Number(v.amount) === 0 && !v.promoAmount && <div className="small" style={{ color: "var(--warn)" }}>Set a price to offer it at sign-up.</div>}
       </td>
       <td>
-        <input aria-label={plan.name + " price"} type="number" min={0} value={v.amount} onChange={(e) => setV({ ...v, amount: e.target.value })} style={{ maxWidth: 130 }} />
+        <input className="in in-sm" aria-label={plan.name + " price"} type="number" min={0} value={v.amount} onChange={(e) => setV({ ...v, amount: e.target.value })} style={{ width: 120 }} />
       </td>
       <td>
         {addon ? (
           <span className="muted">One time</span>
         ) : (
-          <div className="suffix-in" style={{ maxWidth: 140 }}>
-            <input aria-label={plan.name + " period"} type="number" min={1} max={60} value={v.period} onChange={(e) => setV({ ...v, period: e.target.value })} />
+          <div className="suffix-in">
+            <input className="in in-sm" aria-label={plan.name + " period"} type="number" min={1} max={60} value={v.period} onChange={(e) => setV({ ...v, period: e.target.value })} style={{ width: 72, flex: "none" }} />
             <span>months</span>
           </div>
         )}
       </td>
       <td>
-        <input aria-label={plan.name + " promotional price"} type="number" min={0} value={v.promoAmount} placeholder="none" onChange={(e) => setV({ ...v, promoAmount: e.target.value })} style={{ maxWidth: 130 }} />
+        <input className="in in-sm" aria-label={plan.name + " promotional price"} type="number" min={0} value={v.promoAmount} placeholder="none" onChange={(e) => setV({ ...v, promoAmount: e.target.value })} style={{ width: 120 }} />
       </td>
       <td>
-        <input aria-label={plan.name + " promotion ends"} type="date" value={v.promoUntil} onChange={(e) => setV({ ...v, promoUntil: e.target.value })} />
+        <input className="in in-sm" aria-label={plan.name + " promotion ends"} type="date" value={v.promoUntil} onChange={(e) => setV({ ...v, promoUntil: e.target.value })} style={{ width: 170 }} />
       </td>
       <td>
         <button type="button" className="btn-s btn-sm" disabled={pending} onClick={() => run(() => adminSavePlan({ id: plan.id, ...v }), (r) => r.ok && router.refresh())}>

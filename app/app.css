@@ -53,8 +53,11 @@
 .fl > label, .fl > .lbl, fieldset.fl > legend{ font-weight:700; font-size:0.9rem; color:var(--ink); padding:0; }
 .fl .req{ color:var(--coral-text); margin-left:3px; }
 fieldset.fl{ border:0; margin:0; padding:0; }
-.in, .fl input[type="text"], .fl input[type="email"], .fl input[type="tel"], .fl input[type="password"], .fl input[type="url"], .fl input[type="number"], .fl input[type="date"], .fl input[type="search"], .fl select, .fl textarea{
+.in, .fl input:not([type]), .fl input[type="text"], .fl input[type="email"], .fl input[type="tel"], .fl input[type="password"], .fl input[type="url"], .fl input[type="number"], .fl input[type="date"], .fl input[type="datetime-local"], .fl input[type="time"], .fl input[type="search"], .fl select, .fl textarea{
   width:100%; font:inherit; font-size:16px; color:var(--ink); background:var(--field-bg); border:1.5px solid var(--line); border-radius:12px; padding:11px 13px; min-height:46px; }
+.fl input[readonly], .in[readonly]{ color:var(--soft); background:transparent; border-style:dashed; }
+/* compact fields inside tables and inline rows */
+.in-sm{ min-height:38px; padding:6px 10px; border-radius:10px; font-size:15px; }
 .fl textarea{ min-height:120px; resize:vertical; line-height:1.5; }
 .fl input:focus-visible, .fl select:focus-visible, .fl textarea:focus-visible, .in:focus-visible{ outline:3px solid var(--violet); outline-offset:1px; }
 .fl .hint{ font-size:0.82rem; color:var(--soft); margin:0; }

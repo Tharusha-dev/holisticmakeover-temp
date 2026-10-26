@@ -10,6 +10,7 @@ export default function VideoStatus({ id, status }: { id: string; status: string
   return (
     <>
       <select
+        className="in in-sm"
         aria-label="Video status"
         value={status}
         disabled={pending}

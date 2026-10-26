@@ -53,7 +53,7 @@ export default function DiscountSettingsForm({ values, types }: { values: Record
                   {GROUPS.map(([g, l]) => (
                     <td key={g}>
                       <div className="suffix-in" style={{ maxWidth: 140 }}>
-                        <input aria-label={`${t} ${l}`} type="number" inputMode="decimal" min={0} max={100} step="any" value={v[`discount_${t}_${g}`] ?? ""} onChange={set(`discount_${t}_${g}`)} />
+                        <input className="in in-sm" aria-label={`${t} ${l}`} type="number" inputMode="decimal" min={0} max={100} step="any" value={v[`discount_${t}_${g}`] ?? ""} onChange={set(`discount_${t}_${g}`)} />
                         <span>%</span>
                       </div>
                     </td>

@@ -13,7 +13,7 @@ export default function ReviewButtons({ id, withNote }: { id: string; withNote?:
   const decide = (verified: boolean) => run(() => adminReviewBooking({ id, verified, note }), (r) => r.ok && router.refresh());
   return (
     <div className="stack" style={{ gap: 8 }}>
-      {withNote && <input aria-label="Note (optional)" placeholder="Note (optional)" value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />}
+      {withNote && <input className="in in-sm" aria-label="Note (optional)" placeholder="Note (optional)" value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />}
       <div className="inline">
         <button type="button" className="btn-p btn-sm" disabled={pending} onClick={() => decide(true)}>
           Verify
