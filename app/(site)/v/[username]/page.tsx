@@ -9,7 +9,7 @@ import { Notice } from "@/components/site/sections";
 import { initials, StatusBadge, VerifiedBadge } from "@/components/ui/badges";
 import { getSessionUser } from "@/lib/auth";
 import { getCatalog } from "@/lib/catalog";
-import { categoryByKey, typeById, type Catalog } from "@/lib/catalog-types";
+import { categoryByKey, optionsUnder, typeById, type Catalog } from "@/lib/catalog-types";
 import { COORDINATOR, eventTypesFor, LINK_FIELDS, noticeFor } from "@/lib/content";
 import { imageUrl } from "@/lib/image-url";
 import { createAnonClient, createClient } from "@/lib/supabase/server";
@@ -196,8 +196,11 @@ function Facts({ profile, catalog }: { profile: ProfileData; catalog: Catalog })
   const rows: [string, string][] = [];
   for (const q of type.questions) {
     const chosen = profile.attrs[q.key] ?? [];
-    const labels = q.options.filter((o) => chosen.includes(o.value)).map((o) => o.label);
-    if (labels.length) rows.push([q.label, labels.join(", ")]);
+    // a dependent answer (Specialties) reads under its parent (Category): "Personal trainer: Strength, Toning"
+    const opts = optionsUnder(type, q, profile.attrs).filter((o) => chosen.includes(o.value));
+    const heads = [...new Set(opts.map((o) => o.group))];
+    const text = heads.map((h) => (h ? `${h}: ` : "") + opts.filter((o) => o.group === h).map((o) => o.label).join(", ")).join("; ");
+    if (text) rows.push([q.label, text]);
   }
   if (type.hasGender && profile.gender) rows.push([type.key === "coach" ? "Coach" : "Provider", profile.gender === "female" ? "Female" : "Male"]);
   const locs = catalog.locations.filter((l) => profile.locationIds.includes(l.id)).map((l) => l.name);

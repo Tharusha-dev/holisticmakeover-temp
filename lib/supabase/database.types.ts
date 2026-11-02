@@ -101,6 +101,7 @@ export type Database = {
       }
       attribute_defs: {
         Row: {
+          parent_def_id: number | null
           id: number
           key: string
           kind: string
@@ -108,6 +109,7 @@ export type Database = {
           required: boolean
         }
         Insert: {
+          parent_def_id?: number | null
           id?: never
           key: string
           kind: string
@@ -115,6 +117,7 @@ export type Database = {
           required?: boolean
         }
         Update: {
+          parent_def_id?: number | null
           id?: never
           key?: string
           kind?: string
@@ -125,6 +128,7 @@ export type Database = {
       }
       attribute_options: {
         Row: {
+          parent_option_id: number | null
           attribute_def_id: number
           hidden: boolean
           id: number
@@ -134,6 +138,7 @@ export type Database = {
           vendor_type_id: number | null
         }
         Insert: {
+          parent_option_id?: number | null
           attribute_def_id: number
           hidden?: boolean
           id?: never
@@ -143,6 +148,7 @@ export type Database = {
           vendor_type_id?: number | null
         }
         Update: {
+          parent_option_id?: number | null
           attribute_def_id?: number
           hidden?: boolean
           id?: never
@@ -763,6 +769,7 @@ export type Database = {
       }
       flash_offers: {
         Row: {
+          audience: string
           created_at: string
           created_by: string | null
           ended_at: string | null
@@ -774,6 +781,7 @@ export type Database = {
           starts_at: string
         }
         Insert: {
+          audience?: string
           created_at?: string
           created_by?: string | null
           ended_at?: string | null
@@ -785,6 +793,7 @@ export type Database = {
           starts_at: string
         }
         Update: {
+          audience?: string
           created_at?: string
           created_by?: string | null
           ended_at?: string | null
@@ -1658,11 +1667,14 @@ export type Database = {
       }
       admin_create_flash_offer: {
         Args: {
+          p_audience: string
           p_ends_at: string
-          p_groups: string[]
+          p_groups?: string[]
           p_max_pct: number
           p_name: string
           p_starts_at: string
+          p_type_ids?: number[]
+          p_vendor_ids?: string[]
         }
         Returns: string
       }

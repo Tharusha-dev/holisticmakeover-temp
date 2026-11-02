@@ -61,7 +61,7 @@ export default async function AdminVendorPage({ params, searchParams }: PageProp
             </div>
           </div>
           <div className="inline">
-            <VerifyButton vendorId={rec.id} verified={rec.verified} />
+            <VerifyButton vendorId={rec.id} name={rec.displayName} verified={rec.verified} />
             <a className="btn-s" href={`/v/${rec.username}`} target="_blank" rel="noopener">
               View profile ↗
             </a>

@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { updateProfile } from "@/app/actions/vendor";
 import { Alert, ChipGroup, Field, useAction } from "@/components/ui/form";
-import { type Catalog, categoryByKey, languagesFor, locationGroups, typeById } from "@/lib/catalog-types";
+import { type Catalog, categoryByKey, childQuestions, languagesFor, locationGroups, optionsUnder, pruneChildren, type Question, typeById } from "@/lib/catalog-types";
 import { COORDINATOR, LINK_FIELDS } from "@/lib/content";
 import type { ProfileInput } from "@/lib/validation";
 
@@ -21,12 +21,12 @@ export type ProfileValues = {
   languageIds: number[];
 };
 
-/** "basics", "q:<question key>", "locations", "languages", "links" */
+/** "basics", "q:<question key>", "locations", "languages", "links"; a dependent question shows with its parent */
 export type Section = string;
 
 export function allSections(catalog: Catalog, typeId: number): Section[] {
   const t = typeById(catalog, typeId)!;
-  return ["basics", ...t.questions.map((q) => "q:" + q.key), "locations", "languages", "links"];
+  return ["basics", ...t.questions.filter((q) => !q.parentKey).map((q) => "q:" + q.key), "locations", "languages", "links"];
 }
 
 /**
@@ -69,7 +69,8 @@ export default function ProfileForm({
       if (type.key === COORDINATOR) p.company_name = v.companyName;
       if (type.hasGender) p.gender = v.gender ?? "";
     }
-    const qs = type.questions.filter((q) => show.includes("q:" + q.key));
+    const parents = type.questions.filter((q) => show.includes("q:" + q.key));
+    const qs = [...parents, ...parents.flatMap((q) => childQuestions(type, q))];
     if (qs.length) p.attrs = Object.fromEntries(qs.map((q) => [q.key, v.attrs[q.key] ?? []]));
     if (show.includes("locations")) p.location_ids = v.locationIds;
     if (show.includes("languages")) p.language_ids = v.languageIds;
@@ -134,9 +135,13 @@ export default function ProfileForm({
       )}
 
       {type.questions
-        .filter((q) => show.includes("q:" + q.key))
+        .filter((q) => !q.parentKey && show.includes("q:" + q.key))
+        .flatMap((q) => [q, ...childQuestions(type, q)])
         .map((q) => {
           const chosen = v.attrs[q.key] ?? [];
+          const opts = optionsUnder(type, q, v.attrs).filter((o) => !o.hidden || chosen.includes(o.value));
+          // a dependent question waits for its parent's answer
+          if (q.parentKey && !(v.attrs[q.parentKey] ?? []).length) return null;
           return (
             <ChipGroup
               key={q.key}
@@ -144,10 +149,10 @@ export default function ProfileForm({
               legend={q.label}
               required={q.required}
               multi={q.kind === "multi"}
-              hint={q.kind === "multi" ? "Choose all that apply." : undefined}
-              options={q.options.filter((o) => !o.hidden || chosen.includes(o.value)).map((o) => ({ value: o.value, label: o.label }))}
+              hint={hintFor(type.questions, q)}
+              options={opts.map((o) => ({ value: o.value, label: o.label, group: o.group }))}
               value={chosen}
-              onChange={(x) => set({ attrs: { ...v.attrs, [q.key]: x } })}
+              onChange={(x) => set({ attrs: pruneChildren(type, { ...v.attrs, [q.key]: x }) })}
               error={errors[q.key]}
             />
           );
@@ -208,4 +213,10 @@ export default function ProfileForm({
       </div>
     </form>
   );
+}
+
+function hintFor(questions: Question[], q: Question) {
+  const parent = q.parentKey && questions.find((x) => x.key === q.parentKey);
+  if (parent) return `For each ${parent.label.toLowerCase()} you chose, choose ${q.kind === "multi" ? "all that apply" : "one"}.`;
+  return q.kind === "multi" ? "Choose all that apply." : undefined;
 }

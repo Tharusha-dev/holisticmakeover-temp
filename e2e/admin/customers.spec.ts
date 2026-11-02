@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { CUSTOMERS, day, db, RATES, VENDORS } from "../support/env";
-import { fillCustomer, openBooking } from "../support/ui";
+import { checkDiscounts, fillCustomer, openBooking } from "../support/ui";
 
 /** Admin › Customers: one row per email + mobile, the tier and its bookings, manual tier changes and blocks. */
 
@@ -59,7 +59,8 @@ test("blocking an email removes every discount until the block is lifted", async
   const customer = await (await browser.newContext({ storageState: { cookies: [], origins: [] } })).newPage();
   const dialog = await openBooking(customer, VENDORS.band.username, day(18));
   await fillCustomer(customer, CUSTOMERS.gold);
-  await customer.waitForTimeout(2000);
+  await checkDiscounts(customer);
+  await expect(dialog).toContainText("No member discount shows for this booking.");
   await expect(dialog.locator(".tier-msg")).toHaveCount(0);
 
   await page.getByRole("button", { name: "Lift block" }).click();
@@ -68,5 +69,6 @@ test("blocking an email removes every discount until the block is lifted", async
   const again = await (await browser.newContext({ storageState: { cookies: [], origins: [] } })).newPage();
   await openBooking(again, VENDORS.band.username, day(18));
   await fillCustomer(again, CUSTOMERS.gold);
+  await checkDiscounts(again);
   await expect(again.getByRole("dialog").locator(".tier-msg.gold")).toContainText(`${RATES.goldServices}%`);
 });

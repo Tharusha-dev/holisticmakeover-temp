@@ -4,10 +4,10 @@ import { StatusBadge, VerifiedBadge } from "@/components/ui/badges";
 import RequestsTable from "@/components/vendor/RequestsTable";
 import { requireVendorPage } from "@/lib/auth";
 import { getCatalog } from "@/lib/catalog";
-import { typeById } from "@/lib/catalog-types";
+import { formatLkr, planDue, typeById, videoAddon } from "@/lib/catalog-types";
 import { STATUS_HELP } from "@/lib/content";
 import { createClient } from "@/lib/supabase/server";
-import { formatDay, formatStamp } from "@/lib/time";
+import { colomboToday, formatDay, formatStamp } from "@/lib/time";
 import { getOverview, getVendorRecord, missingLabel } from "@/lib/vendors";
 
 function daysUntil(iso: string | null) {
@@ -22,11 +22,12 @@ export default async function DashboardOverview() {
   if (!rec) redirect("/signin");
   if (!rec.onboardedAt) redirect("/dashboard/setup");
 
-  const [overview, catalog, requests, invites] = await Promise.all([
+  const [overview, catalog, requests, invites, video] = await Promise.all([
     getOverview(sb, rec.id),
     getCatalog(),
     sb.from("booking_requests").select("id, ref_no, customer_name, occasion, event_type, starts_at, ends_at, created_at, status, tier, discount_pct, discount_source, no_discount_reason, returning_count").eq("vendor_id", rec.id).order("created_at", { ascending: false }).limit(5),
     sb.from("flash_offer_vendors").select("status, flash_offers!inner(id, name, starts_at, max_pct)").eq("vendor_id", rec.id).eq("status", "invited").gt("flash_offers.starts_at", new Date().toISOString()),
+    sb.from("profile_videos").select("vendor_id").eq("vendor_id", rec.id).maybeSingle(),
   ]);
   const openInvites = (invites.data ?? []).map((r) => r.flash_offers as unknown as { id: string; name: string; starts_at: string; max_pct: number });
   const type = typeById(catalog, rec.vendorTypeId)!;
@@ -34,6 +35,9 @@ export default async function DashboardOverview() {
   const requiredItems = ["bio", "locations", "languages", "profile_picture", ...type.questions.filter((q) => q.required).map((q) => "attr:" + q.key)];
   const daysLeft = daysUntil(rec.listingPaidUntil);
   const expired = daysLeft <= 0;
+  // the profile video can be added any time after sign-up, until one is booked
+  const addon = videoAddon(catalog);
+  const videoDue = addon && !video.data ? planDue(addon, false, colomboToday()) : null;
   // the checklist only appears while something is still missing (for example, skipped setup steps)
   const allDone = overview.missing.length === 0 && !!rec.emailConfirmedAt && !expired;
 
@@ -113,6 +117,20 @@ export default async function DashboardOverview() {
           <p className="small muted">
             Next: keep your <Link href="/dashboard/availability">availability calendar</Link> up to date so customers only find you when you are free.
           </p>
+        </section>
+      )}
+
+      {videoDue && (
+        <section className="panel">
+          <div className="row-between">
+            <div>
+              <h2>Add a profile video</h2>
+              <p className="muted mt0">We film a short video for your profile, a one-time {formatLkr(videoDue.amount)}.</p>
+            </div>
+            <Link href="/dashboard/account#video" className="btn-p">
+              Get a profile video
+            </Link>
+          </div>
         </section>
       )}
 

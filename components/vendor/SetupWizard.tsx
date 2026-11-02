@@ -25,7 +25,17 @@ export default function SetupWizard({
   const type = typeById(catalog, values.vendorTypeId)!;
   const steps: { key: string; title: string; help: string }[] = [
     { key: "basics", title: "About you", help: "Your name, phone and a short bio. Customers read the bio on your profile." },
-    ...type.questions.map((q) => ({ key: "q:" + q.key, title: q.label, help: q.required ? "Required. Customers filter by this." : "Optional, but it helps customers find you." })),
+    // a dependent question (Specialties) is answered in its parent's step (Category)
+    ...type.questions
+      .filter((q) => !q.parentKey)
+      .map((q) => {
+        const kids = type.questions.filter((x) => x.parentKey === q.key);
+        return {
+          key: "q:" + q.key,
+          title: [q.label, ...kids.map((k) => k.label.toLowerCase())].join(" and "),
+          help: q.required ? "Required. Customers filter by this." : "Optional, but it helps customers find you.",
+        };
+      }),
     { key: "locations", title: "Where you work", help: "Choose every district or city you serve." },
     { key: "languages", title: "Languages", help: "The languages you work in." },
     { key: "links", title: "Links", help: "Optional website and social links." },

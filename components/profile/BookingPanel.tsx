@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { checkMembership, getFreeWindows, logBookClick, submitBookingRequest, type Membership } from "@/app/actions/public";
 import { CloseIcon } from "@/components/site/icons";
 import { Field } from "@/components/ui/form";
@@ -89,23 +90,26 @@ export default function BookingPanel(props: Props) {
         {disabled && <p className="small muted">Booking requests open when the profile is live.</p>}
       </div>
 
-      {open && (
-        <div className="hmo" onClick={(e) => e.target === e.currentTarget && close()}>
-          <div className="hsheet book-sheet" role="dialog" aria-modal="true" aria-labelledby="bk-t">
-            <div className="hhead">
-              <h2 id="bk-t">{done ? "Request sent" : `Request a tentative booking with ${vendorName}`}</h2>
-              <button type="button" className="hx" aria-label="Close" onClick={close}>
-                <CloseIcon />
-              </button>
+      {/* portalled to <body>: the sticky sidebar is its own stacking context, which kept the pop-up under the site header */}
+      {open &&
+        createPortal(
+          <div className="hmo" onClick={(e) => e.target === e.currentTarget && close()}>
+            <div className="hsheet book-sheet" role="dialog" aria-modal="true" aria-labelledby="bk-t">
+              <div className="hhead">
+                <h2 id="bk-t">{done ? "Request sent" : `Request a tentative booking with ${vendorName}`}</h2>
+                <button type="button" className="hx" aria-label="Close" onClick={close}>
+                  <CloseIcon />
+                </button>
+              </div>
+              {done ? (
+                <Confirmation vendorName={vendorName} refNo={done} onClose={close} />
+              ) : (
+                <BookingForm {...props} onDone={setDone} />
+              )}
             </div>
-            {done ? (
-              <Confirmation vendorName={vendorName} refNo={done} onClose={close} />
-            ) : (
-              <BookingForm {...props} onDone={setDone} />
-            )}
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body,
+        )}
     </>
   );
 }
@@ -427,31 +431,40 @@ function BookingForm({ vendorId, vendorName, eventTypes, locations, prefill, bla
 const looksComplete = (email: string, phone: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim()) && phone.replace(/\D/g, "").length >= 9;
 
 /**
- * The tier message above the submit button. Checked in the background once email and mobile are
- * filled in; the server decides Silver or Gold (on either tab) and applies the same rule on send.
+ * The tier message above the submit button. The customer checks it with a button once email and
+ * mobile are filled in (no lookup on every keystroke); the server decides Silver or Gold (on either
+ * tab) and applies the same rule on send, so skipping the check never loses a discount.
  */
 function MembershipNotice({ vendorId, email, phone, tab, isBlackout }: { vendorId: string; email: string; phone: string; tab: "new" | "returning"; isBlackout: boolean }) {
   const [m, setM] = useState<{ key: string; data: Membership | null; error?: string } | null>(null);
+  const [checking, setChecking] = useState(false);
   const key = email.trim().toLowerCase() + " " + phone.replace(/\D/g, "");
   const ready = looksComplete(email, phone);
 
-  useEffect(() => {
-    if (!ready || m?.key === key) return;
-    const t = setTimeout(() => {
-      checkMembership({ vendorId, email, phone })
-        .then((r) => setM({ key, data: r.ok ? (r.data ?? null) : null, error: r.ok ? undefined : r.error }))
-        .catch(() => setM({ key, data: null }));
-    }, 700);
-    return () => clearTimeout(t);
-  }, [ready, key, m?.key, vendorId, email, phone]);
+  const check = () => {
+    setChecking(true);
+    checkMembership({ vendorId, email, phone })
+      .then((r) => setM({ key, data: r.ok ? (r.data ?? null) : null, error: r.ok ? undefined : r.error }))
+      .catch(() => setM({ key, data: null, error: "We could not check right now. Your discount is still applied when you send the request." }))
+      .finally(() => setChecking(false));
+  };
 
-  if (!ready) return null;
   if (isBlackout) return null; // the blackout notice under the date says it all
-  if (!m || m.key !== key) return <div className="tier-msg pending" aria-live="polite">Checking your membership…</div>;
+  // a result only counts for the email and mobile it was checked with
+  if (!m || m.key !== key || checking) {
+    return (
+      <div className="inline" aria-live="polite">
+        <button type="button" className="btn-s btn-sm" disabled={!ready || checking} onClick={check}>
+          {checking ? "Checking…" : "Check for discounts"}
+        </button>
+        {!ready && <span className="small muted">Enter your email and phone to check your member discount.</span>}
+      </div>
+    );
+  }
   if (m.error) return <p className="small muted">{m.error}</p>;
   const d = m.data;
-  if (!d || d.reason === "hidden") return null;
-  if (d.reason === "no_group") return null;
+  // the customer asked, so say something; a block is never revealed
+  if (!d || d.reason === "hidden" || d.reason === "no_group") return <p className="small muted">No member discount shows for this booking. Any discount you qualify for is still worked out when you send the request.</p>;
 
   if (d.source === "flash") {
     return (

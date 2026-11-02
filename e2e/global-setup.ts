@@ -89,21 +89,27 @@ export default async function globalSetup() {
     await sb.from("vendor_locations").insert({ vendor_id: id, location_id: loc.id });
     await sb.from("vendor_languages").insert({ vendor_id: id, language_id: lang.id });
     await sb.from("vendor_images").insert({ vendor_id: id, kind: "profile", cf_image_id: `e2e/${v.username}.jpg` });
-    // answer every required question for the type (venues have three)
-    const { data: qs } = await sb.from("type_attributes").select("attribute_def_id, required, attribute_defs(required)").eq("vendor_type_id", t.id);
-    for (const q of qs ?? []) {
-      const required = q.required ?? (q.attribute_defs as unknown as { required: boolean }).required;
+    // answer every required question for the type (venues have three); a dependent question
+    // (Specialties) after its parent (Category), with an option under the parent's answer
+    const { data: qs } = await sb.from("type_attributes").select("attribute_def_id, required, attribute_defs(required, parent_def_id)").eq("vendor_type_id", t.id);
+    const picked = new Map<number, number>();
+    const def = (q: NonNullable<typeof qs>[number]) => q.attribute_defs as unknown as { required: boolean; parent_def_id: number | null };
+    for (const q of [...(qs ?? [])].sort((a, b) => Number(!!def(a).parent_def_id) - Number(!!def(b).parent_def_id))) {
+      const required = q.required ?? def(q).required;
       if (!required) continue;
-      const { data: opt } = await sb
+      let query = sb
         .from("attribute_options")
         .select("id")
         .eq("attribute_def_id", q.attribute_def_id)
         .eq("hidden", false)
-        .or(`vendor_type_id.is.null,vendor_type_id.eq.${t.id}`)
-        .order("sort")
-        .limit(1)
-        .single();
-      if (opt) await sb.from("vendor_attributes").insert({ vendor_id: id, attribute_option_id: opt.id });
+        .or(`vendor_type_id.is.null,vendor_type_id.eq.${t.id}`);
+      const parent = def(q).parent_def_id;
+      if (parent) query = query.eq("parent_option_id", picked.get(parent)!);
+      const { data: opt } = await query.order("sort").limit(1).single();
+      if (opt) {
+        picked.set(q.attribute_def_id, opt.id);
+        await sb.from("vendor_attributes").insert({ vendor_id: id, attribute_option_id: opt.id });
+      }
     }
     const { data: live } = await sb.from("vendor_public").select("id").eq("id", id).maybeSingle();
     if (!live) throw new Error(`E2E: ${v.username} did not go live; check private.vendor_missing()`);

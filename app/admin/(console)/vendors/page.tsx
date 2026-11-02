@@ -148,7 +148,7 @@ export default async function AdminVendors({ searchParams }: PageProps<"/admin/v
                   <td className="nowrap small">{v.listing_paid_until ? formatDay(v.listing_paid_until) : "—"}</td>
                   <td className="nowrap small">{formatDay(v.created_at!)}</td>
                   <td>
-                    <VerifyButton vendorId={v.id!} verified={!!v.verified} small />
+                    <VerifyButton vendorId={v.id!} name={v.display_name!} verified={!!v.verified} small />
                   </td>
                 </tr>
               ))}

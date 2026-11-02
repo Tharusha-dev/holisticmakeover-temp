@@ -5,7 +5,8 @@
 
 export type CategoryKey = "event_services" | "event_prep" | "vendor_support";
 
-export type Option = { id: number; value: string; label: string; sort: number; hidden: boolean };
+/** parentId: the parent question's option this one belongs to (dependent questions only) */
+export type Option = { id: number; value: string; label: string; sort: number; hidden: boolean; parentId: number | null };
 
 export type Question = {
   defId: number;
@@ -14,6 +15,8 @@ export type Question = {
   kind: "single" | "multi";
   required: boolean;
   filterable: boolean;
+  /** a dependent question (Specialties) is answered per chosen option of its parent (Category) */
+  parentKey: string | null;
   options: Option[];
 };
 
@@ -85,6 +88,35 @@ export function typesIn(c: Catalog, category: CategoryKey) {
 
 export function visible<T extends { hidden: boolean }>(xs: T[]) {
   return xs.filter((x) => !x.hidden);
+}
+
+/** The questions that depend on `q` (for example Specialties under Category). */
+export function childQuestions(t: VendorType, q: Question) {
+  return t.questions.filter((x) => x.parentKey === q.key);
+}
+
+/**
+ * A dependent question's options under the chosen parent values, each with its parent's label as
+ * the group (in the parent's order). Questions without a parent return their options as they are.
+ */
+export function optionsUnder(t: VendorType, q: Question, attrs: Record<string, string[]>) {
+  if (!q.parentKey) return q.options.map((o) => ({ ...o, group: undefined as string | undefined }));
+  const parent = t.questions.find((x) => x.key === q.parentKey);
+  const chosen = attrs[q.parentKey] ?? [];
+  return (parent?.options ?? [])
+    .filter((p) => chosen.includes(p.value))
+    .flatMap((p) => q.options.filter((o) => o.parentId === p.id).map((o) => ({ ...o, group: p.label as string | undefined })));
+}
+
+/** Drops answers to dependent questions whose parent answer is no longer chosen. */
+export function pruneChildren(t: VendorType, attrs: Record<string, string[]>) {
+  const out = { ...attrs };
+  for (const q of t.questions) {
+    if (!q.parentKey || !out[q.key]) continue;
+    const ok = new Set(optionsUnder(t, q, out).map((o) => o.value));
+    out[q.key] = out[q.key].filter((v) => ok.has(v));
+  }
+  return out;
 }
 
 /** Locations grouped by country, with "Online, any country" only where the category allows it. */

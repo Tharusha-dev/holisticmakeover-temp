@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { type Catalog, type CategoryKey, categoryByKey, languagesFor, locationGroups, typeByKey, typesIn, visible } from "@/lib/catalog-types";
+import { type Catalog, type CategoryKey, categoryByKey, languagesFor, locationGroups, optionsUnder, type Question, typeByKey, typesIn, type VendorType, visible } from "@/lib/catalog-types";
 import { buildSearch, type SearchState } from "@/lib/search-params";
 import { colomboToday, HALF_HOURS } from "@/lib/time";
 
@@ -69,7 +69,7 @@ export default function SearchForm({ catalog, category, initial, variant, onDone
     onDone?.();
   };
 
-  const attrSet = (key: string, values: string[]) => setS((x) => ({ ...x, attrs: { ...x.attrs, [key]: values } }));
+  const attrSet = (key: string, values: string[]) => setS((x) => ({ ...x, attrs: type ? narrowChildren(type, { ...x.attrs, [key]: values }) : { ...x.attrs, [key]: values } }));
 
   return (
     <form className={popup ? "filter-panel" : undefined} role="search" aria-label={"Search " + cat.name} noValidate onSubmit={submit}>
@@ -138,18 +138,27 @@ export default function SearchForm({ catalog, category, initial, variant, onDone
       </Cell>
 
       {questions.map((q) => {
-        const opts = visible(q.options);
+        const opts = visible(filterOptions(type!, q, s.attrs));
         const val = s.attrs[q.key] ?? [];
         if (popup || q.kind === "single" || opts.length > 12) {
+          const heads = [...new Set(opts.map((o) => o.group))];
+          const optionTags = (list: typeof opts) =>
+            list.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ));
           return (
             <Cell popup={popup} key={q.key} id={"sf-" + q.key} label={q.label}>
               <select id={"sf-" + q.key} value={val[0] ?? ""} onChange={(e) => attrSet(q.key, e.target.value ? [e.target.value] : [])}>
                 <option value="">Any</option>
-                {opts.map((o) => (
-                  <option key={o.value} value={o.value}>
-                    {o.label}
-                  </option>
-                ))}
+                {heads[0] === undefined
+                  ? optionTags(opts)
+                  : heads.map((h) => (
+                      <optgroup key={h} label={h}>
+                        {optionTags(opts.filter((o) => o.group === h))}
+                      </optgroup>
+                    ))}
               </select>
             </Cell>
           );
@@ -159,15 +168,18 @@ export default function SearchForm({ catalog, category, initial, variant, onDone
             <div className="f-title" id={"sf-l-" + q.key}>
               {q.label}
             </div>
-            {opts.map((o) => (
-              <label className="f-opt" key={o.value}>
-                <input
-                  type="checkbox"
-                  checked={val.includes(o.value)}
-                  onChange={(e) => attrSet(q.key, e.target.checked ? [...val, o.value] : val.filter((x) => x !== o.value))}
-                />
-                {o.label}
-              </label>
+            {opts.map((o, i) => (
+              <span key={o.value} style={{ display: "contents" }}>
+                {o.group && o.group !== opts[i - 1]?.group && <span className="chk-group-title">{o.group}</span>}
+                <label className="f-opt">
+                  <input
+                    type="checkbox"
+                    checked={val.includes(o.value)}
+                    onChange={(e) => attrSet(q.key, e.target.checked ? [...val, o.value] : val.filter((x) => x !== o.value))}
+                  />
+                  {o.label}
+                </label>
+              </span>
             ))}
           </div>
         );
@@ -233,4 +245,25 @@ export default function SearchForm({ catalog, category, initial, variant, onDone
       )}
     </form>
   );
+}
+
+/**
+ * A dependent filter (Specialties) lists the options under the chosen parent values (Category), or
+ * under every parent value while none is chosen, grouped by parent.
+ */
+function filterOptions(type: VendorType, q: Question, attrs: Record<string, string[]>) {
+  if (!q.parentKey || attrs[q.parentKey]?.length) return optionsUnder(type, q, attrs);
+  const parent = type.questions.find((x) => x.key === q.parentKey);
+  return optionsUnder(type, q, { ...attrs, [q.parentKey]: (parent?.options ?? []).map((o) => o.value) });
+}
+
+/** Drops dependent filter values that no longer sit under the chosen parent values. */
+function narrowChildren(type: VendorType, attrs: Record<string, string[]>) {
+  const out = { ...attrs };
+  for (const q of type.questions) {
+    if (!q.parentKey || !out[q.key]?.length) continue;
+    const ok = new Set(filterOptions(type, q, out).map((o) => o.value));
+    out[q.key] = out[q.key].filter((v) => ok.has(v));
+  }
+  return out;
 }

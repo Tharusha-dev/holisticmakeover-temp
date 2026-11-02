@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { ActionError, check, resolveVendorTarget, run, type ActionResult } from "@/lib/auth";
 import { getCatalog } from "@/lib/catalog";
-import { categoryByKey, formatLkr, languagesFor, planDue, typeById, videoAddon } from "@/lib/catalog-types";
+import { categoryByKey, formatLkr, languagesFor, optionsUnder, planDue, typeById, videoAddon } from "@/lib/catalog-types";
 import { sendEmail, sendLinkEmail } from "@/lib/email/send";
 import { MAX_PORTFOLIO } from "@/lib/image-url";
 import { createUploadTicket, deleteStoredImage, verifyUpload, type UploadTicket } from "@/lib/images";
@@ -61,6 +61,8 @@ export async function updateProfile(input: ProfileInput, vendorId?: string | nul
     }
     if (p.gender !== undefined && !type.hasGender && p.gender) errors.gender = "Gender does not apply to this vendor type.";
     if (p.attrs) {
+      // a dependent question (Specialties) is checked against its parent's answer (Category): the new one when sent, else the saved one
+      const all = { ...rec.attrs, ...p.attrs };
       for (const [key, values] of Object.entries(p.attrs)) {
         const q = type.questions.find((x) => x.key === key);
         if (!q) {
@@ -68,9 +70,15 @@ export async function updateProfile(input: ProfileInput, vendorId?: string | nul
           continue;
         }
         const chosen = rec.attrs[key] ?? [];
-        if (values.some((v) => !q.options.some((o) => o.value === v && (!o.hidden || chosen.includes(v))))) errors[key] = "Choose from the list.";
+        const offered = optionsUnder(type, q, all);
+        if (values.some((v) => !offered.some((o) => o.value === v && (!o.hidden || chosen.includes(v))))) errors[key] = q.parentKey ? "Choose from the list under each of your answers above." : "Choose from the list.";
         else if (q.kind === "single" && values.length > 1) errors[key] = "Choose one answer.";
-        else if (q.required && !values.length) errors[key] = q.kind === "single" ? "Choose an answer." : "Choose at least one.";
+        else if (q.required && !q.parentKey && !values.length) errors[key] = q.kind === "single" ? "Choose an answer." : "Choose at least one.";
+        else if (q.required && q.parentKey) {
+          const parent = type.questions.find((x) => x.key === q.parentKey)!;
+          const bare = parent.options.filter((po) => (all[parent.key] ?? []).includes(po.value) && offered.some((o) => o.parentId === po.id && !o.hidden) && !offered.some((o) => o.parentId === po.id && values.includes(o.value)));
+          if (bare.length) errors[key] = `Choose at least one for ${bare.map((b) => b.label).join(", ")}.`;
+        }
       }
     }
     if (p.links) {

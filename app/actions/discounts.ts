@@ -125,15 +125,25 @@ export async function adminRemoveDiscount(input: { id: string; reason: string })
 // Flash offers
 // ---------------------------------------------------------------------------
 
-const flashInput = z.object({
-  name: z.string().trim().min(3, "Give the offer a name.").max(120),
-  starts: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/, "Choose when it starts."),
-  ends: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/, "Choose when it ends."),
-  groups: z.array(z.enum(["event_services", "event_prep"])).min(1, "Choose at least one vendor group."),
-  max_pct: z.coerce.number().min(1, "Choose the maximum discount.").max(40, "Flash offers go up to 40%."),
-});
+const flashInput = z
+  .object({
+    name: z.string().trim().min(3, "Give the offer a name.").max(120),
+    starts: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/, "Choose when it starts."),
+    ends: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/, "Choose when it ends."),
+    max_pct: z.coerce.number().min(1, "Choose the maximum discount.").max(40, "Flash offers go up to 40%."),
+    audience: z.enum(["types", "vendors", "groups"]),
+    groups: z.array(z.enum(["event_services", "event_prep"])).default([]),
+    type_ids: z.array(z.number().int()).max(200).default([]),
+    vendor_ids: z.array(z.uuid()).max(1000).default([]),
+  })
+  .refine((f) => f.audience !== "groups" || f.groups.length > 0, "Choose at least one vendor group.")
+  .refine((f) => f.audience !== "types" || f.type_ids.length > 0, "Choose at least one vendor type.")
+  .refine((f) => f.audience !== "vendors" || f.vendor_ids.length > 0, "Add at least one vendor.");
 
-/** Times are entered in Sri Lanka time ("YYYY-MM-DDTHH:MM"). Vendors in the groups are invited by email. */
+/**
+ * Times are entered in Sri Lanka time ("YYYY-MM-DDTHH:MM"). The invited vendors (by vendor type, picked
+ * one by one, or every vendor in the groups) are emailed.
+ */
 export async function adminCreateFlashOffer(input: z.input<typeof flashInput>): Promise<ActionResult<{ id: string }>> {
   return run(async () => {
     const { sb } = await requireAdmin();
@@ -143,11 +153,40 @@ export async function adminCreateFlashOffer(input: z.input<typeof flashInput>): 
     const startsAt = new Date(f.starts + ":00+05:30").toISOString();
     const endsAt = new Date(f.ends + ":00+05:30").toISOString();
     if (endsAt <= startsAt) throw new ActionError("The offer must end after it starts.");
-    const { data: id, error } = await sb.rpc("admin_create_flash_offer", { p_name: f.name, p_starts_at: startsAt, p_ends_at: endsAt, p_groups: f.groups, p_max_pct: f.max_pct });
+    const { data: id, error } = await sb.rpc("admin_create_flash_offer", {
+      p_name: f.name,
+      p_starts_at: startsAt,
+      p_ends_at: endsAt,
+      p_max_pct: f.max_pct,
+      p_audience: f.audience,
+      p_groups: f.groups,
+      p_type_ids: f.type_ids,
+      p_vendor_ids: f.vendor_ids,
+    });
     if (error) throw error;
     after(() => sendFlashInvites(id).catch((e) => console.error("flash invites", id, e)));
     return { ok: true, data: { id }, message: "Flash offer created. We are emailing the invited vendors." };
   });
+}
+
+export type FlashVendorHit = { id: string; name: string; type: string };
+
+/** Vendors that can be invited to a flash offer (event services and event prep, not suspended), by name, email or username. */
+export async function adminSearchFlashVendors(q: string): Promise<FlashVendorHit[]> {
+  const { sb } = await requireAdmin();
+  const term = String(q ?? "").trim().slice(0, 80);
+  if (term.length < 2) return [];
+  const like = `%${term.replace(/[%_,()]/g, " ")}%`;
+  const { data, error } = await sb
+    .from("admin_vendor_list")
+    .select("id, display_name, type_name")
+    .in("category_key", ["event_services", "event_prep"])
+    .eq("suspended", false)
+    .or(`display_name.ilike.${like},email.ilike.${like},username.ilike.${like}`)
+    .order("display_name")
+    .limit(20);
+  if (error) throw error;
+  return (data ?? []).map((v) => ({ id: v.id!, name: v.display_name!, type: v.type_name ?? "" }));
 }
 
 export async function adminEndFlashOffer(id: string): Promise<ActionResult> {

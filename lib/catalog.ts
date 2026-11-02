@@ -56,9 +56,10 @@ export async function getCatalog(): Promise<Catalog> {
               kind: d.kind as Question["kind"],
               required: ta.required ?? d.required,
               filterable: ta.filterable,
+              parentKey: d.parent_def_id ? (defs.data!.find((x) => x.id === d.parent_def_id)?.key ?? null) : null,
               options: opts
                 .data!.filter((o) => o.attribute_def_id === d.id && (o.vendor_type_id === null || o.vendor_type_id === t.id))
-                .map((o) => ({ id: o.id, value: o.value, label: o.label, sort: o.sort, hidden: o.hidden })),
+                .map((o) => ({ id: o.id, value: o.value, label: o.label, sort: o.sort, hidden: o.hidden, parentId: o.parent_option_id })),
             };
           }),
       }))

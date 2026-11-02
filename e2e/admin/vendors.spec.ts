@@ -59,8 +59,14 @@ test("the vendor page has the Loyalty Partner switch, verification and blackout 
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(VENDORS.band.name);
   await expect(page.getByRole("switch", { name: "Loyalty Partner" })).toBeChecked();
 
+  // both directions ask first; dismissing changes nothing
+  page.once("dialog", (d) => d.dismiss());
+  await page.getByRole("button", { name: "Verify", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Verify", exact: true })).toBeVisible();
+  page.once("dialog", (d) => d.accept());
   await page.getByRole("button", { name: "Verify", exact: true }).click();
   await expect(page.getByRole("button", { name: "Mark Unverified" })).toBeVisible();
+  page.once("dialog", (d) => d.accept());
   await page.getByRole("button", { name: "Mark Unverified" }).click();
   await expect(page.getByRole("button", { name: "Verify", exact: true })).toBeVisible();
 

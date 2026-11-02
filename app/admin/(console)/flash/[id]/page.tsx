@@ -31,7 +31,11 @@ export default async function FlashOfferPage({ params }: PageProps<"/admin/flash
         <h1>{o.name}</h1>
         <p>
           {FLASH_STATE_LABELS[st]} · requests sent {formatStamp(o.starts_at)} to {formatStamp(o.ended_at && o.ended_at < o.ends_at ? o.ended_at : o.ends_at)} · up to {pct(Number(o.max_pct))} ·{" "}
-          {(o.groups as string[]).map((g) => (g === "event_services" ? "Event services" : "Event prep")).join(", ")}
+          {o.audience === "vendors"
+            ? `${vendors?.length ?? 0} vendors picked by name`
+            : o.audience === "types"
+              ? `${vendors?.length ?? 0} vendors of the chosen types`
+              : (o.groups as string[]).map((g) => (g === "event_services" ? "Event services" : "Event prep")).join(", ")}
         </p>
       </div>
       <div className="tbl-wrap">

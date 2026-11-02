@@ -53,6 +53,11 @@ export async function fillCustomer(page: Page, c: { name: string; email: string;
   await dialog.locator("#customer_email").fill(c.email);
 }
 
+/** "Check for discounts": the tier message only appears when the customer asks for it. */
+export async function checkDiscounts(page: Page) {
+  await page.getByRole("dialog").getByRole("button", { name: "Check for discounts" }).click();
+}
+
 export async function fillEvent(page: Page) {
   const dialog = page.getByRole("dialog");
   await dialog.locator("#occasion").selectOption("Wedding");

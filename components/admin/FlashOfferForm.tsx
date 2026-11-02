@@ -1,26 +1,71 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { adminCreateFlashOffer, adminEndFlashOffer } from "@/app/actions/discounts";
-import { Alert, Field, useAction } from "@/components/ui/form";
+import { useEffect, useState } from "react";
+import { adminCreateFlashOffer, adminEndFlashOffer, adminSearchFlashVendors, type FlashVendorHit } from "@/app/actions/discounts";
+import { Alert, ChipGroup, Field, useAction } from "@/components/ui/form";
 
-/** Create a flash offer: vendors in the chosen groups are invited and choose their own % up to the maximum. */
-export function FlashOfferForm({ maxPct }: { maxPct: number }) {
+type Group = "event_services" | "event_prep";
+type Audience = "types" | "vendors" | "groups";
+export type FlashType = { id: number; name: string; group: string };
+
+const AUDIENCES: { value: Audience; label: string }[] = [
+  { value: "types", label: "By vendor type" },
+  { value: "vendors", label: "Specific vendors" },
+  { value: "groups", label: "Every vendor in a group" },
+];
+
+/**
+ * Create a flash offer. Nobody is invited by default: the admin picks vendor types, specific vendors,
+ * or (as an explicit choice) every vendor in the groups. Invited vendors choose their own % up to the maximum.
+ */
+export function FlashOfferForm({ maxPct, types }: { maxPct: number; types: FlashType[] }) {
   const router = useRouter();
   const { pending, result, run } = useAction<{ id: string }>();
-  const [f, setF] = useState({ name: "", starts: "", ends: "", max_pct: String(maxPct), groups: ["event_services", "event_prep"] as ("event_services" | "event_prep")[] });
-  const toggle = (g: "event_services" | "event_prep") => setF({ ...f, groups: f.groups.includes(g) ? f.groups.filter((x) => x !== g) : [...f.groups, g] });
+  const [f, setF] = useState({ name: "", starts: "", ends: "", max_pct: String(maxPct) });
+  const [audience, setAudience] = useState<Audience>("types");
+  const [typeIds, setTypeIds] = useState<string[]>([]);
+  const [groups, setGroups] = useState<string[]>([]);
+  const [picked, setPicked] = useState<FlashVendorHit[]>([]);
+  const [q, setQ] = useState("");
+  const [hits, setHits] = useState<FlashVendorHit[] | null>(null);
+
+  // search as the admin types, once they pause
+  useEffect(() => {
+    const term = q.trim();
+    if (term.length < 2) return;
+    let live = true;
+    const t = setTimeout(() => adminSearchFlashVendors(term).then((r) => live && setHits(r), () => live && setHits([])), 300);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+  }, [q]);
+
+  const add = (v: FlashVendorHit) => !picked.some((p) => p.id === v.id) && setPicked([...picked, v]);
+  const shownHits = q.trim().length >= 2 ? hits?.filter((h) => !picked.some((p) => p.id === h.id)) : null;
+
   return (
     <form
       className="panel fm hl-panel"
       onSubmit={(e) => {
         e.preventDefault();
         run(
-          () => adminCreateFlashOffer(f),
+          () =>
+            adminCreateFlashOffer({
+              ...f,
+              audience,
+              groups: audience === "groups" ? (groups as Group[]) : [],
+              type_ids: audience === "types" ? typeIds.map(Number) : [],
+              vendor_ids: audience === "vendors" ? picked.map((p) => p.id) : [],
+            }),
           (r) => {
             if (r.ok) {
               setF({ ...f, name: "", starts: "", ends: "" });
+              setTypeIds([]);
+              setGroups([]);
+              setPicked([]);
+              setQ("");
               router.refresh();
             }
           },
@@ -47,17 +92,58 @@ export function FlashOfferForm({ maxPct }: { maxPct: number }) {
           <input id="fo-end" type="datetime-local" value={f.ends} min={f.starts} onChange={(e) => setF({ ...f, ends: e.target.value })} />
         </Field>
       </div>
-      <fieldset className="fl">
-        <legend className="lbl">Vendor groups that can join</legend>
-        <div className="inline">
-          <label className="f-opt">
-            <input type="checkbox" checked={f.groups.includes("event_services")} onChange={() => toggle("event_services")} /> Event service vendors (includes event coordinators)
-          </label>
-          <label className="f-opt">
-            <input type="checkbox" checked={f.groups.includes("event_prep")} onChange={() => toggle("event_prep")} /> Event prep vendors
-          </label>
+      <ChipGroup id="fo-aud" legend="Who to invite" multi={false} required options={AUDIENCES} value={[audience]} onChange={(v) => setAudience(v[0] as Audience)} />
+      {audience === "types" && (
+        <ChipGroup
+          id="fo-types"
+          legend="Vendor types"
+          hint="Every vendor of the chosen types is invited."
+          options={types.map((t) => ({ value: String(t.id), label: t.name, group: t.group }))}
+          value={typeIds}
+          onChange={setTypeIds}
+        />
+      )}
+      {audience === "groups" && (
+        <ChipGroup
+          id="fo-groups"
+          legend="Vendor groups"
+          hint="Every vendor in the chosen groups is invited."
+          options={[
+            { value: "event_services", label: "Event service vendors (includes event coordinators)" },
+            { value: "event_prep", label: "Event prep vendors" },
+          ]}
+          value={groups}
+          onChange={setGroups}
+        />
+      )}
+      {audience === "vendors" && (
+        <div className="stack" style={{ gap: 10 }}>
+          <Field id="fo-q" label="Find vendors" hint="Search by business name, email or username, then add them one by one.">
+            <input id="fo-q" type="search" value={q} autoComplete="off" onChange={(e) => setQ(e.target.value)} />
+          </Field>
+          {shownHits && (
+            <div className="chips-in" aria-live="polite">
+              {shownHits.length === 0 ? (
+                <span className="small muted">No vendors match.</span>
+              ) : (
+                shownHits.map((h) => (
+                  <button key={h.id} type="button" className="btn-s btn-sm" onClick={() => add(h)}>
+                    + {h.name} <span className="muted">({h.type})</span>
+                  </button>
+                ))
+              )}
+            </div>
+          )}
+          <ChipGroup
+            id="fo-picked"
+            legend={`Invited vendors (${picked.length})`}
+            hint={picked.length ? "Untick a vendor to remove them." : "Nobody added yet."}
+            options={picked.map((p) => ({ value: p.id, label: `${p.name} (${p.type})` }))}
+            value={picked.map((p) => p.id)}
+            onChange={(ids) => setPicked(picked.filter((p) => ids.includes(p.id)))}
+          />
         </div>
-      </fieldset>
+      )}
       <Alert result={result} />
       <div>
         <button className="btn-p" disabled={pending}>

@@ -75,8 +75,9 @@ export default function DayTimePicker({
       </p>
 
       <fieldset className={"fl" + (errors.start ? " has-err" : "")} id="f-start">
-        <legend>
+        <legend className="dtp-step">
           Start time<span className="req">*</span>
+          {start && <span className="dtp-val">{start}</span>}
         </legend>
         {PERIODS.map(([label, from, to]) => {
           const slots = Array.from({ length: (to - from) * 2 }, (_, i) => fromMinutes(from * 60 + i * 30));
@@ -112,8 +113,9 @@ export default function DayTimePicker({
 
       {start && (
         <fieldset className={"fl" + (errors.end ? " has-err" : "")} id="f-end">
-          <legend>
+          <legend className="dtp-step">
             End time<span className="req">*</span>
+            {end && <span className="dtp-val">{end}</span>}
           </legend>
           <p className="hint">Free from {start} until {windowEnd}. Choose when your event or session ends.</p>
           <div className="dtp-chips">

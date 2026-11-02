@@ -23,9 +23,11 @@ test("the vendor list searches and filters, and verifies from the list", async (
   // without the filter, so the row stays once it is verified
   await page.goto("/admin/vendors?q=E2E");
   const row = page.locator("tr", { hasText: VENDORS.venue.name });
+  page.once("dialog", (d) => d.accept());
   await row.getByRole("button", { name: "Verify" }).click();
   await expect(row.getByRole("button", { name: "Mark Unverified" })).toBeVisible();
   expect((await db().from("vendors").select("verified").eq("id", seed().vendorIds.venue).single()).data!.verified).toBe(true);
+  page.once("dialog", (d) => d.accept());
   await row.getByRole("button", { name: "Mark Unverified" }).click();
   await expect(row.getByRole("button", { name: "Verify" })).toBeVisible();
 });
@@ -133,6 +135,55 @@ test("option lists: a new answer for a question appears for that vendor type", a
   page.once("dialog", (d) => d.accept());
   await page.locator("li", { has: page.locator('input[value="E2E Rooftop"]') }).getByRole("button", { name: "Delete" }).click();
   await expect(page.locator('input[value="E2E Rooftop"]')).toHaveCount(0);
+});
+
+test("option lists: a specialty is added under its category", async ({ page }) => {
+  await page.goto("/admin/options");
+  await page.locator("#oe-type").selectOption("physical_fitness");
+  const add = page.getByPlaceholder("New option under Pilates studio");
+  await add.fill("E2E Barre");
+  await add.locator("xpath=..").getByRole("button", { name: "Add" }).click();
+  // the add box itself carries the typed value, so wait for the saved row in the database
+  await expect.poll(async () => (await db().from("attribute_options").select("value").eq("label", "E2E Barre").maybeSingle()).data?.value).toBe("pilates_studio_e2e_barre");
+  const { data } = await db().from("attribute_options").select("parent_option_id").eq("label", "E2E Barre").single();
+  const { data: parent } = await db().from("attribute_options").select("value").eq("id", data!.parent_option_id!).single();
+  expect(parent!.value).toBe("pilates_studio");
+  await expect(add).toHaveValue("");
+  // a category with specialties under it cannot be deleted
+  page.once("dialog", (d) => d.accept());
+  await page.locator("li", { has: page.locator('input[value="Pilates studio"]') }).getByRole("button", { name: "Delete" }).click();
+  await expect(page.getByText("This option has options under it")).toBeVisible();
+  page.once("dialog", (d) => d.accept());
+  await page.locator("li", { has: page.locator('input[value="E2E Barre"]') }).getByRole("button", { name: "Delete" }).click();
+  await expect(page.locator('input[value="E2E Barre"]')).toHaveCount(0);
+});
+
+test("an event prep profile picks specialties for each chosen category", async ({ page }) => {
+  const id = seed().vendorIds.trainer;
+  await page.goto(vendorPage(id) + "?tab=profile");
+  const specs = page.locator("#f-specialty");
+  // only the chosen category's specialties are offered
+  await expect(specs.locator(".chk-group-title")).toHaveText(["Gym and fitness centre"]);
+  await page.locator("#f-provider_category").getByLabel("Pilates studio").check();
+  await expect(specs.locator(".chk-group-title")).toHaveText(["Gym and fitness centre", "Pilates studio"]);
+  await page.getByRole("button", { name: "Save profile" }).click();
+  await expect(specs).toContainText("Choose at least one for Pilates studio.");
+  await specs.getByLabel("Mat").check();
+  await page.getByRole("button", { name: "Save profile" }).click();
+  await expect(page.getByText("Saved.")).toBeVisible();
+
+  // removing a category removes its specialties too
+  await page.locator("#f-provider_category").getByLabel("Pilates studio").uncheck();
+  await expect(specs.getByLabel("Mat")).toHaveCount(0);
+  await page.getByRole("button", { name: "Save profile" }).click();
+  const values = async () => {
+    const { data } = await db().from("vendor_attributes").select("attribute_options(value)").eq("vendor_id", id);
+    return (data ?? []).map((r) => (r.attribute_options as unknown as { value: string }).value).sort();
+  };
+  // "Saved." is still showing from the first save, so wait on the database instead
+  await expect.poll(values).not.toContain("pilates_studio");
+  expect(await values()).toContain("gym_fitness_centre_gym_membership");
+  expect(await values()).not.toContain("pilates_studio_mat");
 });
 
 test("notification emails: add, test, pause, resume and remove an address", async ({ page }) => {

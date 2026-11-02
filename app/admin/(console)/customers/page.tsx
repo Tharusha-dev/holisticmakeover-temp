@@ -32,8 +32,9 @@ export default async function CustomersPage({ searchParams }: PageProps<"/admin/
     }
   }
   if (tier) query = query.eq("tier", tier);
-  const { data, count, error } = await query;
+  const [{ data, count, error }, win] = await Promise.all([query, sb.from("settings").select("value").eq("key", "gold_window_months").maybeSingle()]);
   if (error) throw error;
+  const months = Number(win.data?.value) || 24;
   const qs = (p: number) => "?" + new URLSearchParams({ ...(q && { q }), ...(tier && { tier }), page: String(p) });
 
   return (
@@ -73,7 +74,7 @@ export default async function CustomersPage({ searchParams }: PageProps<"/admin/
                 <th>Email</th>
                 <th>Mobile</th>
                 <th>Tier</th>
-                <th>Verified bookings (window)</th>
+                <th title="Verified bookings with event dates in this period count towards Gold (Member discount settings)">Verified bookings (last {months} months)</th>
                 <th>First booking</th>
                 <th />
               </tr>

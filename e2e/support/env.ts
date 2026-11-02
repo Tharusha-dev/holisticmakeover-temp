@@ -37,6 +37,7 @@ export const USERS = {
   band: `band@${DOMAIN}`,
   venue: `venue@${DOMAIN}`,
   coordinator: `coordinator@${DOMAIN}`,
+  trainer: `trainer@${DOMAIN}`,
 };
 
 export const NEWBIE = { username: "e2e-newbie", name: "E2E Newbie Photographer", type: "photographer", phone: "0710000004" };
@@ -45,6 +46,8 @@ export const VENDORS = {
   band: { username: "e2e-band", name: "E2E Band", type: "band", phone: "0710000001" },
   venue: { username: "e2e-venue", name: "E2E Venue", type: "venue", phone: "0710000002" },
   coordinator: { username: "e2e-coordinator", name: "E2E Coordinator", type: "event_coordinator", phone: "0710000003", company: "E2E Events (Pvt) Ltd" },
+  /** event prep: answers Category and, under it, Specialties */
+  trainer: { username: "e2e-trainer", name: "E2E Trainer", type: "physical_fitness", phone: "0710000005" },
 };
 
 /** Customers are an email + mobile pair; Gold has 1 verified venue booking + 4 others on record. */

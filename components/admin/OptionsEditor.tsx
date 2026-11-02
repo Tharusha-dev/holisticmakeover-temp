@@ -106,19 +106,48 @@ export default function OptionsEditor({ catalog }: { catalog: Catalog }) {
             </select>
           </div>
         </div>
-        {type?.questions.map((q) => (
-          <div key={q.key}>
-            <h3 style={{ fontSize: "1rem", margin: "6px 0 8px" }}>
-              {q.label} <span className="small muted">({q.kind === "multi" ? "choose any" : "choose one"}{q.required ? ", required" : ""})</span>
-            </h3>
-            <ul className="slot-list">
-              {q.options.map((o) => (
-                <OptionRow key={o.id} table="attribute_options" item={{ id: o.id, label: o.label, hidden: o.hidden }} onDone={refresh} />
-              ))}
-            </ul>
-            <AddRow placeholder={`New option for ${q.label}`} onAdd={(label) => add({ table: "attribute_options", label, defId: q.defId, typeId: type.id })} />
-          </div>
-        ))}
+        {type?.questions.map((q) => {
+          const parent = q.parentKey ? type.questions.find((x) => x.key === q.parentKey) : undefined;
+          return (
+            <div key={q.key}>
+              <h3 style={{ fontSize: "1rem", margin: "6px 0 8px" }}>
+                {q.label}{" "}
+                <span className="small muted">
+                  ({q.kind === "multi" ? "choose any" : "choose one"}
+                  {q.required ? (parent ? ` for each ${parent.label.toLowerCase()}, required` : ", required") : ""})
+                </span>
+              </h3>
+              {parent ? (
+                // a dependent list is kept per parent option (Specialties per Category)
+                parent.options.map((po) => (
+                  <div key={po.id} style={{ marginBottom: 12 }}>
+                    <div className="chk-group-title">{po.label}</div>
+                    <ul className="slot-list">
+                      {q.options
+                        .filter((o) => o.parentId === po.id)
+                        .map((o) => (
+                          <OptionRow key={o.id} table="attribute_options" item={{ id: o.id, label: o.label, hidden: o.hidden }} onDone={refresh} />
+                        ))}
+                    </ul>
+                    <AddRow
+                      placeholder={`New option under ${po.label}`}
+                      onAdd={(label) => add({ table: "attribute_options", label, defId: q.defId, typeId: type.id, parentId: po.id })}
+                    />
+                  </div>
+                ))
+              ) : (
+                <>
+                  <ul className="slot-list">
+                    {q.options.map((o) => (
+                      <OptionRow key={o.id} table="attribute_options" item={{ id: o.id, label: o.label, hidden: o.hidden }} onDone={refresh} />
+                    ))}
+                  </ul>
+                  <AddRow placeholder={`New option for ${q.label}`} onAdd={(label) => add({ table: "attribute_options", label, defId: q.defId, typeId: type.id })} />
+                </>
+              )}
+            </div>
+          );
+        })}
       </section>
 
       <section className="panel stack">

@@ -13,7 +13,7 @@ export default async function CustomerPage({ params }: PageProps<"/admin/custome
   const sb = await createClient();
   const { data: c } = await sb.from("admin_customers").select("*").eq("customer_key", key).maybeSingle();
   if (!c) notFound();
-  const [{ data: rows }, { data: tierInfo }, { data: blocks }] = await Promise.all([
+  const [{ data: rows }, { data: tierInfo }, { data: blocks }, { data: win }] = await Promise.all([
     sb
       .from("booking_requests")
       .select("id, ref_no, customer_name, occasion, event_type, starts_at, ends_at, created_at, status, tier, discount_pct, discount_source, no_discount_reason, returning_count, vendors(display_name, vendor_types(name))")
@@ -21,7 +21,9 @@ export default async function CustomerPage({ params }: PageProps<"/admin/custome
       .order("starts_at", { ascending: false }),
     sb.from("customer_overrides").select("tier, reason, set_at").eq("customer_key", key).maybeSingle(),
     sb.from("blocked_customers").select("id, kind, value, reason, blocked_at").is("unblocked_at", null).or(`and(kind.eq.email,value.eq."${c.email}"),and(kind.eq.mobile,value.eq."${c.mobile}")`),
+    sb.from("settings").select("value").eq("key", "gold_window_months").maybeSingle(),
   ]);
+  const months = Number(win?.value) || 24;
   const list = (rows ?? []).map((r) => {
     const v = r.vendors as unknown as { display_name: string; vendor_types: { name: string } };
     return { ...r, vendor: `${v.display_name} (${v.vendor_types.name})` };
@@ -44,7 +46,7 @@ export default async function CustomerPage({ params }: PageProps<"/admin/custome
           {c.blocked && <span className="badge b-disputed">Blocked from discounts</span>}
         </div>
         <dl className="facts" style={{ marginTop: 12 }}>
-          <dt>Verified bookings in the window</dt>
+          <dt>Verified bookings (last {months} months)</dt>
           <dd>
             {c.verified_in_window} {c.has_venue ? "(includes a venue)" : "(no venue yet)"}
           </dd>

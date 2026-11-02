@@ -281,6 +281,8 @@ export async function adminSaveOption(input: {
   /** new attribute option */
   defId?: number;
   typeId?: number | null;
+  /** the parent option, for a dependent question (a Specialty's Category) */
+  parentId?: number | null;
   /** new location */
   country?: string;
   isOnline?: boolean;
@@ -296,14 +298,21 @@ export async function adminSaveOption(input: {
     if (input.table === "attribute_options") {
       if (input.id) check(await sb.from("attribute_options").update({ label, hidden }).eq("id", input.id));
       else {
-        const { data: last } = await sb.from("attribute_options").select("sort").eq("attribute_def_id", Number(input.defId)).order("sort", { ascending: false }).limit(1).maybeSingle();
+        const parentId = input.parentId ? Number(input.parentId) : null;
+        // a dependent option's value starts with its parent's, so the same label can sit under two parents
+        const parent = parentId ? (await sb.from("attribute_options").select("value").eq("id", parentId).maybeSingle()).data : null;
+        if (parentId && !parent) throw new ActionError("That parent option no longer exists.");
+        let last = sb.from("attribute_options").select("sort").eq("attribute_def_id", Number(input.defId));
+        if (parentId) last = last.eq("parent_option_id", parentId);
+        const { data: lastRow } = await last.order("sort", { ascending: false }).limit(1).maybeSingle();
         const { error } = await sb.from("attribute_options").insert({
           attribute_def_id: Number(input.defId),
           vendor_type_id: input.typeId ? Number(input.typeId) : null,
-          value: optionValue(label),
+          value: (parent ? parent.value + "_" : "") + optionValue(label),
           label,
           hidden,
-          sort: (last?.sort ?? 0) + 1,
+          sort: (lastRow?.sort ?? 0) + 1,
+          parent_option_id: parentId,
         });
         if (error) throw error.code === "23505" ? new ActionError("That option already exists.") : error;
       }
@@ -334,6 +343,10 @@ export async function adminDeleteOption(table: "attribute_options" | "locations"
   return run(async () => {
     const { sb } = await requireAdmin();
     if (!["attribute_options", "locations", "languages"].includes(table)) throw new ActionError("Unknown list.");
+    if (table === "attribute_options") {
+      const { count } = await sb.from("attribute_options").select("id", { count: "exact", head: true }).eq("parent_option_id", Number(id));
+      if (count) throw new ActionError("This option has options under it (for example specialties). Delete those first, or hide this one instead.");
+    }
     const { error } = await sb.from(table).delete().eq("id", Number(id));
     if (error) {
       if (error.code === "23503") throw new ActionError("This option is in use, so it cannot be deleted. Hide it instead.");
