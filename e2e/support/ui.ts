@@ -103,3 +103,9 @@ export async function vendorConfirm(page: Page, ref: string, fee: string) {
   await page.getByRole("button", { name: "Save and send to customer" }).click();
   await expect(page.getByText("Waiting for the customer to confirm by email.")).toBeVisible();
 }
+
+/** The billing address and city PayHere needs, asked on every pay form. */
+export async function fillBilling(scope: Page | import("@playwright/test").Locator) {
+  await scope.locator("#billing_address").fill("12 Galle Road");
+  await scope.locator("#billing_city").fill("Colombo");
+}

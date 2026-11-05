@@ -123,6 +123,7 @@ export type Templates = {
   payment_receipt: { name: string; amount: string; plan: string; period: string; reference: string; paid_on: string; method: string; video?: string; total?: string };
   expiry_reminder: { name: string; days: number; until: string; renew_url: string };
   admin_test: { sent_at: string };
+  payment_alert: { order_id: string; what: string; admin_url: string };
   booking_confirm: BookingStep & { url: string; reminder: boolean; expires: string };
   booking_declined: BookingStep & { support_email: string };
   booking_verified: BookingStep & { to_vendor: boolean; dashboard_url: string };
@@ -307,6 +308,12 @@ ${small(`Questions? Write to ${b.support_email}.`)}`,
     subject: "Test email from eventvendors.lk",
     html: layout("Test email", html`${h1("Test email")}${p("This address receives booking request notifications from eventvendors.lk.")}${small("Sent " + d.sent_at)}`),
     text: "This address receives booking request notifications from eventvendors.lk. Sent " + d.sent_at,
+  }),
+
+  payment_alert: (d) => ({
+    subject: `Payment needs a look — ${d.order_id}`,
+    html: layout("Payment needs a look", html`${h1("Payment needs a look")}${facts([["Order", d.order_id]])}${p(d.what)}${button(d.admin_url, "Open payments")}`),
+    text: text([`Payment needs a look — ${d.order_id}`, d.what, d.admin_url]),
   }),
 };
 

@@ -1,20 +1,19 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { z } from "zod";
 import { ActionError, check, resolveVendorTarget, run, type ActionResult } from "@/lib/auth";
 import { getCatalog } from "@/lib/catalog";
-import { categoryByKey, formatLkr, languagesFor, optionsUnder, planDue, typeById, videoAddon } from "@/lib/catalog-types";
-import { sendEmail, sendLinkEmail } from "@/lib/email/send";
+import { categoryByKey, languagesFor, optionsUnder, planDue, typeById, videoAddon } from "@/lib/catalog-types";
+import { sendLinkEmail } from "@/lib/email/send";
 import { MAX_PORTFOLIO } from "@/lib/image-url";
 import { createUploadTicket, deleteStoredImage, verifyUpload, type UploadTicket } from "@/lib/images";
 import { confirmUrl } from "@/lib/links";
-import { nextPeriod, paymentProvider } from "@/lib/payments";
+import { startCheckout, type CheckoutStart } from "@/lib/payments";
 import { createServiceClient } from "@/lib/supabase/server";
 import type { Json } from "@/lib/supabase/database.types";
 import { addDays, addMonths, colomboDate, colomboTime, colomboToday, formatDate, formatDay, isDate, toInstant } from "@/lib/time";
-import { emailSchema, firstIssue, profileSchema, slotSchema, type ProfileInput } from "@/lib/validation";
+import { emailSchema, firstIssue, parseBilling, profileSchema, slotSchema, type ProfileInput } from "@/lib/validation";
 import { checkUsernameFor } from "@/lib/username-server";
 import { getVendorRecord, refreshVendor } from "@/lib/vendors";
 
@@ -95,15 +94,15 @@ export async function updateProfile(input: ProfileInput, vendorId?: string | nul
 }
 
 /**
- * Marks the guided setup as done and opens the overview. The browser's router still holds the
- * /dashboard prefetched while setup was unfinished (a redirect back to setup), so purge it first.
+ * Marks the guided setup as done. The wizard then opens the overview with a full page load: the
+ * browser's router may still hold a /dashboard prefetched while setup was unfinished (a redirect back
+ * to setup), and purging it with revalidatePath did not always win against that prefetch.
  */
 export async function finishSetup(): Promise<ActionResult> {
   return run(async () => {
     const ctx = await resolveVendorTarget(null);
     check(await ctx.sb.from("vendors").update({ onboarded_at: new Date().toISOString() }).eq("id", ctx.vendorId));
     revalidatePath("/dashboard", "layout");
-    redirect("/dashboard");
   });
 }
 
@@ -389,22 +388,30 @@ export async function changeEmail(input: { email: string }): Promise<ActionResul
     const { data: taken } = await svc.from("vendors").select("id").eq("email", newEmail).maybeSingle();
     if (taken) throw new ActionError("Another account already uses that email.");
 
+    // One change, both confirmations: issue the current address's token, then the new address's
+    // (in that order both stay set), and build both links from the pair Supabase stored.
+    // generateLink's hashed_token for the new address does not match the stored token, so a link
+    // made from it always failed as expired.
+    await svc.auth.admin.generateLink({ type: "email_change_current", email: v.email, newEmail });
     const fresh = await svc.auth.admin.generateLink({ type: "email_change_new", email: v.email, newEmail });
-    if (fresh.error || !fresh.data.properties?.hashed_token) throw new ActionError(fresh.error?.message ?? "Could not start the email change.");
+    if (fresh.error) throw new ActionError(fresh.error.message ?? "Could not start the email change.");
+    const { data: tokens, error: tokenError } = await svc.rpc("email_change_tokens", { p_user: ctx.vendorId });
+    const t = tokens?.[0];
+    if (tokenError || !t?.new_token || t.new_email !== newEmail) throw new ActionError("Could not start the email change. Please try again.");
+
     await sendLinkEmail({
       to: newEmail,
       template: "email_change",
       vendorId: ctx.vendorId,
-      data: { url: confirmUrl(fresh.data.properties.hashed_token, "email_change", "/dashboard/account?email=changed"), new_email: newEmail, current: false },
+      data: { url: confirmUrl(t.new_token, "email_change", "/dashboard/account?email=changed"), new_email: newEmail, current: false },
     });
-    // With "secure email change" on, the current address must confirm too
-    const current = await svc.auth.admin.generateLink({ type: "email_change_current", email: v.email, newEmail });
-    if (!current.error && current.data.properties?.hashed_token) {
+    // with "secure email change" on, the current address confirms too
+    if (t.current_token) {
       await sendLinkEmail({
         to: v.email,
         template: "email_change",
         vendorId: ctx.vendorId,
-        data: { url: confirmUrl(current.data.properties.hashed_token, "email_change", "/dashboard/account?email=changed"), new_email: newEmail, current: true },
+        data: { url: confirmUrl(t.current_token, "email_change", "/dashboard/account?email=changed"), new_email: newEmail, current: true },
       });
     }
     return { ok: true, message: `We sent a confirmation link to ${newEmail}. Your email changes when you open it.` };
@@ -431,47 +438,42 @@ export async function updatePhone(input: { phone: string }): Promise<ActionResul
   return updateProfile({ phone: input.phone });
 }
 
-/** Renewal through the same (stub) payment page: extends the listing by one period. */
-export async function renewListing(): Promise<ActionResult> {
+/** Saves the billing details for next time and returns them validated, or the field errors. */
+async function billingFor(vendorId: string, input: { address: string; city: string }) {
+  const { billing, fields } = parseBilling(input);
+  if (!billing) return { error: { ok: false as const, error: "Please check the highlighted fields.", fields } };
+  check(await createServiceClient().from("vendors").update({ billing_address: billing.address, billing_city: billing.city }).eq("id", vendorId));
+  return { billing };
+}
+
+/**
+ * Renewal: one plan period, added from the end of the current one when the payment is confirmed
+ * (PayHere's notification, or at once for test payments).
+ */
+export async function renewListing(input: { address: string; city: string }): Promise<ActionResult<CheckoutStart>> {
   return run(async () => {
     const ctx = await resolveVendorTarget(null);
     const svc = createServiceClient();
-    const { data: v } = await svc.from("vendors").select("id, username, display_name, email, plan_id, listing_paid_until, vendor_type_id").eq("id", ctx.vendorId).single();
+    const { data: v } = await svc.from("vendors").select("id, display_name, email, phone, plan_id, vendor_type_id").eq("id", ctx.vendorId).single();
     if (!v) throw new ActionError("Vendor not found.");
+    const b = await billingFor(v.id, input);
+    if (b.error) return b.error;
     const catalog = await getCatalog();
     const plan = catalog.plans.find((p) => p.id === (v.plan_id ?? typeById(catalog, v.vendor_type_id)?.planId))!;
     const due = planDue(plan, false, colomboToday());
-    const period = nextPeriod(v.listing_paid_until, plan.periodMonths);
-    const r = await paymentProvider().start({ amountLkr: due.amount, reference: v.id.slice(0, 8), description: plan.name + " renewal", returnUrl: "/dashboard/account" });
-    if (r.status !== "succeeded") throw new ActionError("The payment did not go through. Please try again.");
-    const { data: pay } = await svc
-      .from("payments")
-      .insert({ vendor_id: v.id, plan_id: plan.id, amount_lkr: due.amount, provider: "dummy", provider_ref: r.providerRef, status: "succeeded", period_start: period.start, period_end: period.end })
-      .select("*")
-      .single();
-    check(await svc.from("vendors").update({ listing_paid_until: period.end }).eq("id", v.id));
-    await refreshVendor(v.id, v.username);
-    if (pay) {
-      await sendEmail({
-        to: v.email,
-        template: "payment_receipt",
-        vendorId: v.id,
-        data: {
-          name: v.display_name,
-          amount: formatLkr(pay.amount_lkr),
-          plan: plan.name,
-          period: formatDay(period.start) + " to " + formatDay(period.end),
-          reference: pay.id.slice(0, 8).toUpperCase(),
-          paid_on: formatDay(pay.created_at),
-          method: "Card (test payment)",
-        },
-      }).catch((e) => console.error(e));
-    }
-    return { ok: true, message: "Thank you. Your listing is now paid until " + formatDay(period.end) + "." };
+    const start = await startCheckout({
+      owner: { vendorId: v.id },
+      lines: [{ planId: plan.id, purpose: "listing", amountLkr: due.amount }],
+      payer: { name: v.display_name, email: v.email, phone: v.phone ?? "", ...b.billing },
+      items: plan.name + " renewal",
+    });
+    if (start.redirect) return { ok: true, data: start };
+    // a test payment is already applied
+    const { data: after } = await svc.from("vendors").select("listing_paid_until").eq("id", v.id).single();
+    return { ok: true, data: start, message: "Thank you. Your listing is now paid until " + formatDay(after!.listing_paid_until!) + "." };
   });
 }
 
-/** Loyalty Partner (on by default): when off, no member discounts and no discount badge. */
 export async function setLoyaltyPartner(on: boolean, vendorId?: string | null): Promise<ActionResult> {
   return run(async () => {
     const ctx = await resolveVendorTarget(optId(vendorId));
@@ -495,8 +497,8 @@ export async function respondToFlashOffer(input: { offerId: string; join: boolea
   });
 }
 
-/** Buy the one-time profile video later from the dashboard (mock payment, like the listing fee). */
-export async function buyProfileVideo(): Promise<ActionResult> {
+/** Buy the one-time profile video later from the dashboard; booked when the payment is confirmed. */
+export async function buyProfileVideo(input: { address: string; city: string }): Promise<ActionResult<CheckoutStart>> {
   return run(async () => {
     const ctx = await resolveVendorTarget(null);
     const svc = createServiceClient();
@@ -505,33 +507,17 @@ export async function buyProfileVideo(): Promise<ActionResult> {
     if (!addon) throw new ActionError("The profile video is not available right now.");
     const { data: existing } = await svc.from("profile_videos").select("id").eq("vendor_id", ctx.vendorId).maybeSingle();
     if (existing) throw new ActionError("You already have a profile video booked.");
-    const { data: v } = await svc.from("vendors").select("id, display_name, email").eq("id", ctx.vendorId).single();
+    const { data: v } = await svc.from("vendors").select("id, display_name, email, phone").eq("id", ctx.vendorId).single();
     if (!v) throw new ActionError("Vendor not found.");
+    const b = await billingFor(v.id, input);
+    if (b.error) return b.error;
     const due = planDue(addon, false, colomboToday());
-    const r = await paymentProvider().start({ amountLkr: due.amount, reference: v.id.slice(0, 8), description: addon.name, returnUrl: "/dashboard/account" });
-    if (r.status !== "succeeded") throw new ActionError("The payment did not go through. Please try again.");
-    const { data: pay, error } = await svc
-      .from("payments")
-      .insert({ vendor_id: v.id, plan_id: addon.id, purpose: "profile_video", amount_lkr: due.amount, provider: "dummy", provider_ref: r.providerRef, status: "succeeded" })
-      .select("*")
-      .single();
-    if (error) throw error;
-    check(await svc.from("profile_videos").insert({ vendor_id: v.id, payment_id: pay.id, source: "dashboard", amount_lkr: due.amount }));
-    await sendEmail({
-      to: v.email,
-      template: "payment_receipt",
-      vendorId: v.id,
-      data: {
-        name: v.display_name,
-        amount: "",
-        plan: "",
-        period: "",
-        video: formatLkr(due.amount),
-        reference: pay.id.slice(0, 8).toUpperCase(),
-        paid_on: formatDay(pay.created_at),
-        method: "Card (test payment)",
-      },
-    }).catch((e) => console.error(e));
-    return { ok: true, message: "Thank you. Your profile video is booked; our team will contact you to arrange it." };
+    const start = await startCheckout({
+      owner: { vendorId: v.id },
+      lines: [{ planId: addon.id, purpose: "profile_video", amountLkr: due.amount }],
+      payer: { name: v.display_name, email: v.email, phone: v.phone ?? "", ...b.billing },
+      items: addon.name,
+    });
+    return { ok: true, data: start, message: start.redirect ? undefined : "Thank you. Your profile video is booked; our team will contact you to arrange it." };
   });
 }

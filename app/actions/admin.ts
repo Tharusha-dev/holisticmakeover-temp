@@ -99,6 +99,23 @@ export async function adminExtendListing(vendorId: string, until: string): Promi
   });
 }
 
+/**
+ * Records a refund made in the PayHere merchant portal (refunds are not sent from here). The listing
+ * period is left as it is; shorten it from the vendor page if the refund should end the listing.
+ */
+export async function adminMarkRefunded(paymentId: string, note: string): Promise<ActionResult> {
+  return run(async () => {
+    const { sb } = await requireAdmin();
+    if (!z.uuid().safeParse(paymentId).success) throw new ActionError("Payment not found.");
+    const reason = String(note ?? "").trim();
+    if (reason.length < 3) throw new ActionError("Give a short note, for example the PayHere refund number.");
+    const { data, error } = await sb.from("payments").update({ status: "refunded", note: reason.slice(0, 300) }).eq("id", paymentId).eq("status", "succeeded").select("id");
+    if (error) throw error;
+    if (!data?.length) throw new ActionError("Only a paid payment can be marked refunded.");
+    return { ok: true, message: "Marked refunded." };
+  });
+}
+
 /** Records a payment received outside the site and extends the listing by one period. */
 export async function adminRecordPayment(vendorId: string, input: { amount: number; note: string }): Promise<ActionResult> {
   return run(async () => {

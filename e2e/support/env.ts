@@ -69,6 +69,9 @@ export const FLASH = { live: "E2E Live Flash", upcoming: "E2E Upcoming Flash" };
 /** Same value as CRON_SECRET in playwright.config.ts (the test server's). */
 export const CRON_SECRET = "e2e-cron-secret";
 
+/** Same values as the test server's PayHere settings in playwright.config.ts. */
+export const PAYHERE_TEST = { merchantId: "1299999", secret: "e2e-payhere-secret" };
+
 /** Colombo calendar date `days` from today, "YYYY-MM-DD". */
 export function day(days: number) {
   const d = new Date(Date.now() + 330 * 60_000);

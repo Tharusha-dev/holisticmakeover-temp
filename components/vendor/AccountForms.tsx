@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { changePassword } from "@/app/actions/auth";
 import { changeEmail, changeUsername, renewListing, updatePhone } from "@/app/actions/vendor";
+import PayForm, { type BillingValues } from "@/components/payments/PayForm";
 import UsernameField from "@/components/ui/UsernameField";
 import { Alert, Field, useAction } from "@/components/ui/form";
 
@@ -127,10 +128,11 @@ export function PhoneForm({ current }: { current: string }) {
 }
 
 /** Renewal uses the same stub payment as sign-up. */
-export function RenewBox({ amount, period }: { amount: string; period: string }) {
+export function RenewBox({ amount, period, billing, testMode }: { amount: string; period: string; billing: BillingValues; testMode: boolean }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const { pending, result, run } = useAction();
+  const [done, setDone] = useState<string | null>(null);
+  if (done) return <div className="alert ok">{done}</div>;
   if (!open) {
     return (
       <button type="button" className="btn-p" onClick={() => setOpen(true)}>
@@ -145,16 +147,22 @@ export function RenewBox({ amount, period }: { amount: string; period: string })
         <div className="amt">{amount}</div>
         <div className="muted small">Adds {period} to your listing, starting when the current period ends.</div>
       </div>
-      <div className="alert info">Test payment: the payment gateway is not connected yet, so &quot;Pay now&quot; records a successful test payment. No card is charged.</div>
-      <Alert result={result} />
-      <div className="inline">
-        <button type="button" className="btn-p" disabled={pending || !!result?.ok} onClick={() => run(() => renewListing(), (r) => r.ok && router.refresh())}>
-          {pending ? "Processing…" : "Pay now"}
-        </button>
-        <button type="button" className="btn-g" onClick={() => setOpen(false)}>
-          Cancel
-        </button>
-      </div>
+      <PayForm
+        billing={billing}
+        needsBilling
+        testMode={testMode}
+        label="Pay now"
+        pay={(b) => renewListing(b)}
+        onComplete={(r) => {
+          setDone((r.ok && r.message) || "Thank you. Your listing has been renewed.");
+          router.refresh();
+        }}
+        secondary={
+          <button type="button" className="btn-g" onClick={() => setOpen(false)}>
+            Cancel
+          </button>
+        }
+      />
     </div>
   );
 }

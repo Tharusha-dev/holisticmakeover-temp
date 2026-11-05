@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useState } from "react";
 import { adminCheckNewVendor, adminRegisterVendor } from "@/app/actions/admin";
-import { completeSignup, payDummy, resendSignupConfirmation, resetSignup, startSignup } from "@/app/actions/signup";
+import { completeSignup, paySignup, resendSignupConfirmation, resetSignup, startSignup } from "@/app/actions/signup";
+import PayForm from "@/components/payments/PayForm";
 import { Alert, Field, useAction } from "@/components/ui/form";
 import { type Catalog, type CategoryKey, categoryByKey, formatLkr, planDue, typeByKey, typesIn, videoAddon } from "@/lib/catalog-types";
 import { CATEGORY_SLUG_HELP } from "@/lib/content";
@@ -29,21 +30,24 @@ const ADMIN_STEPS: [Step, string][] = [
   ["invite", "Send invite"],
 ];
 
-type Draft = { typeKey: string; name: string; username: string; email: string; phone: string; paid: boolean };
+type Draft = { typeKey: string; name: string; username: string; email: string; phone: string; paid: boolean; billingAddress: string; billingCity: string };
 
-/** Section 3: category, type, basic details, plan, payment (stub), password, then email confirmation. */
+/** Section 3: category, type, basic details, plan, payment (PayHere), password, then email confirmation. */
 export default function JoinWizard({
   catalog,
   today,
   preset,
   draft,
   mode = "vendor",
+  testPayments = true,
 }: {
   catalog: Catalog;
   today: string;
   preset: { category: CategoryKey | null; type: string | null };
   draft: Draft | null;
   mode?: "vendor" | "admin";
+  /** no gateway configured: payments are recorded as test payments */
+  testPayments?: boolean;
 }) {
   const admin = mode === "admin";
   const fromDraft = !!draft && (!preset.type || preset.type === draft.typeKey);
@@ -379,36 +383,23 @@ export default function JoinWizard({
                 <strong>Promotional price applied.</strong> Until {formatDate(plan.promoUntil!)}.
               </div>
             )}
-            {total > 0 && (
-              <div className="alert info">
-                Test payment: the payment gateway is not connected yet, so &quot;Pay now&quot; records a successful test payment. No card is charged.
-              </div>
-            )}
           </div>
-          <Alert result={result} />
-          <div className="wiz-actions">
-            <button type="button" className="btn-s" onClick={() => go("plan")}>
-              Back
-            </button>
-            <button
-              type="button"
-              className="btn-p"
-              disabled={pending}
-              onClick={() =>
-                run(
-                  () => payDummy({ video }) as never,
-                  (r) => {
-                    if (r.ok) {
-                      setPaid(true);
-                      go("password");
-                    }
-                  },
-                )
-              }
-            >
-              {pending ? "Processing…" : total === 0 ? "Activate free listing" : "Pay now"}
-            </button>
-          </div>
+          <PayForm
+            billing={{ address: draft?.billingAddress ?? "", city: draft?.billingCity ?? "" }}
+            needsBilling={total > 0}
+            testMode={testPayments}
+            label={total === 0 ? "Activate free listing" : "Pay now"}
+            pay={(b) => paySignup({ video, ...b })}
+            onComplete={() => {
+              setPaid(true);
+              go("password");
+            }}
+            secondary={
+              <button type="button" className="btn-s" onClick={() => go("plan")}>
+                Back
+              </button>
+            }
+          />
         </section>
       )}
 

@@ -859,6 +859,11 @@ export type Database = {
       }
       payments: {
         Row: {
+          order_id: string | null
+          gateway_payment_id: string | null
+          method: string | null
+          paid_at: string | null
+          raw_notify: Json | null
           amount_lkr: number
           created_at: string
           created_by: string | null
@@ -875,6 +880,11 @@ export type Database = {
           vendor_id: string | null
         }
         Insert: {
+          order_id?: string | null
+          gateway_payment_id?: string | null
+          method?: string | null
+          paid_at?: string | null
+          raw_notify?: Json | null
           amount_lkr: number
           created_at?: string
           created_by?: string | null
@@ -891,6 +901,11 @@ export type Database = {
           vendor_id?: string | null
         }
         Update: {
+          order_id?: string | null
+          gateway_payment_id?: string | null
+          method?: string | null
+          paid_at?: string | null
+          raw_notify?: Json | null
           amount_lkr?: number
           created_at?: string
           created_by?: string | null
@@ -1061,6 +1076,8 @@ export type Database = {
       }
       signup_drafts: {
         Row: {
+          billing_address: string | null
+          billing_city: string | null
           company_name: string | null
           created_at: string
           email: string | null
@@ -1077,6 +1094,8 @@ export type Database = {
           video_payment_id: string | null
         }
         Insert: {
+          billing_address?: string | null
+          billing_city?: string | null
           company_name?: string | null
           created_at?: string
           email?: string | null
@@ -1093,6 +1112,8 @@ export type Database = {
           video_payment_id?: string | null
         }
         Update: {
+          billing_address?: string | null
+          billing_city?: string | null
           company_name?: string | null
           created_at?: string
           email?: string | null
@@ -1484,6 +1505,8 @@ export type Database = {
       }
       vendors: {
         Row: {
+          billing_address: string | null
+          billing_city: string | null
           bio: string | null
           company_name: string | null
           created_at: string
@@ -1509,6 +1532,8 @@ export type Database = {
           verified_at: string | null
         }
         Insert: {
+          billing_address?: string | null
+          billing_city?: string | null
           bio?: string | null
           company_name?: string | null
           created_at?: string
@@ -1534,6 +1559,8 @@ export type Database = {
           verified_at?: string | null
         }
         Update: {
+          billing_address?: string | null
+          billing_city?: string | null
           bio?: string | null
           company_name?: string | null
           created_at?: string
@@ -1863,6 +1890,14 @@ export type Database = {
         }
       }
       bookings_expire_unanswered: { Args: never; Returns: number }
+      email_change_tokens: {
+        Args: { p_user: string }
+        Returns: {
+          current_token: string
+          new_email: string
+          new_token: string
+        }[]
+      }
       flash_live: { Args: never; Returns: Json }
       is_admin: { Args: never; Returns: boolean }
       search_vendors: {

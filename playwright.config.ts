@@ -17,6 +17,8 @@ const PORT = Number(process.env.E2E_PORT ?? 3200);
 const baseURL = process.env.E2E_BASE_URL ?? `http://localhost:${PORT}`;
 /** the test server's cron secret (see e2e/support/env.ts) */
 const CRON_SECRET = "e2e-cron-secret";
+/** the test server's PayHere credentials (see e2e/support/env.ts) */
+const PAYHERE_TEST = { merchantId: "1299999", secret: "e2e-payhere-secret" };
 
 export default defineConfig({
   testDir: "./e2e",
@@ -68,6 +70,10 @@ export default defineConfig({
           NEXT_PUBLIC_TURNSTILE_SITE_KEY: "",
           TURNSTILE_SECRET_KEY: "",
           CRON_SECRET: CRON_SECRET,
+          // payments stay test payments; the notification route still checks PayHere signatures with these
+          PAYMENT_PROVIDER: "dummy",
+          PAYHERE_MERCHANT_ID: PAYHERE_TEST.merchantId,
+          PAYHERE_MERCHANT_SECRET: PAYHERE_TEST.secret,
           NEXT_PUBLIC_SITE_URL: baseURL,
         },
       },

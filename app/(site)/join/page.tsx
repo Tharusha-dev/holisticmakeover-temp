@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import JoinWizard from "@/components/join/JoinWizard";
 import { getCatalog } from "@/lib/catalog";
 import { isCategoryKey, typeById, typeByKey } from "@/lib/catalog-types";
+import { testPayments } from "@/lib/payments";
 import { loadDraft } from "@/lib/signup";
 import { colomboToday } from "@/lib/time";
 import { SkForm } from "@/components/ui/Skeleton";
@@ -45,9 +46,19 @@ async function Join({ searchParams }: PageProps<"/join">) {
       preset={{ category: preCategory ?? null, type: preType?.key ?? null }}
       draft={
         draft?.email && draftType
-          ? { typeKey: draftType.key, name: draft.name ?? "", username: draft.username ?? "", email: draft.email, phone: draft.phone ?? "", paid: draft.paid }
+          ? {
+              typeKey: draftType.key,
+              name: draft.name ?? "",
+              username: draft.username ?? "",
+              email: draft.email,
+              phone: draft.phone ?? "",
+              paid: draft.paid,
+              billingAddress: draft.billing_address ?? "",
+              billingCity: draft.billing_city ?? "",
+            }
           : null
       }
+      testPayments={testPayments()}
     />
   );
 }

@@ -6,11 +6,11 @@ import { getCatalog } from "@/lib/catalog";
 import { formatLkr, planDue, typeByKey, videoAddon } from "@/lib/catalog-types";
 import { sendEmail, sendLinkEmail } from "@/lib/email/send";
 import { confirmUrl } from "@/lib/links";
-import { nextPeriod, paymentProvider } from "@/lib/payments";
+import { startCheckout, type CheckoutStart } from "@/lib/payments";
 import { ADMIN_EMAIL } from "@/lib/server-env";
 import { createServiceClient } from "@/lib/supabase/server";
 import { colomboToday, formatDay } from "@/lib/time";
-import { firstIssue, passwordSchema, signupDetailsSchema } from "@/lib/validation";
+import { firstIssue, parseBilling, passwordSchema, signupDetailsSchema } from "@/lib/validation";
 import { checkUsernameFor, freeUsernameLike } from "@/lib/username-server";
 import { DRAFT_COOKIE, draftToken, loadDraft } from "@/lib/signup";
 
@@ -73,14 +73,14 @@ export async function startSignup(input: { typeKey: string; name: string; userna
 }
 
 /**
- * Step 6 (stub): records a succeeded dummy payment, or a free first period for eligible plans, plus
- * the one-time profile video when the vendor ticked it.
+ * Step 6: the listing fee (or a free first period) plus the one-time profile video when ticked, as one
+ * order. With PayHere the vendor is sent to its checkout and comes back to /pay/return; the free
+ * and test cases complete at once. Any earlier unfinished order for this draft is cancelled.
  */
-export async function payDummy(input?: { video?: boolean }): Promise<ActionResult> {
+export async function paySignup(input: { video?: boolean; address: string; city: string }): Promise<ActionResult<CheckoutStart>> {
   return run(async () => {
     const draft = await loadDraft();
-    if (!draft?.email || !draft.plan_id) throw new ActionError("Your sign-up has expired. Please start again.");
-    const svc = createServiceClient();
+    if (!draft?.email || !draft.name || !draft.phone || !draft.plan_id) throw new ActionError("Your sign-up has expired. Please start again.");
     if (draft.paid) return { ok: true };
     const catalog = await getCatalog();
     const plan = catalog.plans.find((p) => p.id === draft.plan_id)!;
@@ -88,49 +88,34 @@ export async function payDummy(input?: { video?: boolean }): Promise<ActionResul
     const due = planDue(plan, true, today);
     const addon = input?.video ? videoAddon(catalog) : undefined;
     const videoDue = addon ? planDue(addon, false, today).amount : 0;
-    const period = nextPeriod(null, plan.periodMonths);
+    const total = due.amount + videoDue;
 
-    let providerRef: string | null = null;
-    let provider: "dummy" | "free" = "free";
-    if (due.amount + videoDue > 0) {
-      const r = await paymentProvider().start({
-        amountLkr: due.amount + videoDue,
-        reference: draft.token.slice(0, 8).toUpperCase(),
-        description: plan.name + (addon ? " + " + addon.name : ""),
-        returnUrl: "/join",
-      });
-      if (r.status !== "succeeded") throw new ActionError("The payment did not go through. Please try again.");
-      providerRef = r.providerRef;
-    }
-    if (!due.free) provider = "dummy";
+    const { billing, fields } = parseBilling({ address: input.address, city: input.city });
+    if (total > 0 && !billing) return { ok: false, error: "Please check the highlighted fields.", fields };
 
-    const { data: pay, error } = await svc
-      .from("payments")
-      .insert({
-        draft_token: draft.token,
-        plan_id: plan.id,
-        amount_lkr: due.amount,
-        provider,
-        provider_ref: providerRef,
-        status: "succeeded",
-        period_start: period.start,
-        period_end: period.end,
+    const svc = createServiceClient();
+    await svc.from("payments").update({ status: "cancelled", note: "Replaced by a new checkout" }).eq("draft_token", draft.token).eq("status", "pending");
+    const start = await startCheckout({
+      owner: { draftToken: draft.token },
+      lines: [
+        { planId: plan.id, purpose: "listing", amountLkr: due.amount },
+        ...(addon ? [{ planId: addon.id, purpose: "profile_video" as const, amountLkr: videoDue }] : []),
+      ],
+      payer: { name: draft.name, email: draft.email, phone: draft.phone, address: billing?.address ?? "", city: billing?.city ?? "" },
+      items: plan.name + (addon ? " + " + addon.name : ""),
+    });
+    const { data: rows } = await svc.from("payments").select("id, purpose").eq("order_id", start.orderId);
+    await svc
+      .from("signup_drafts")
+      .update({
+        payment_id: rows?.find((r) => r.purpose === "listing")?.id ?? null,
+        video_addon: !!addon,
+        video_payment_id: rows?.find((r) => r.purpose === "profile_video")?.id ?? null,
+        billing_address: billing?.address ?? null,
+        billing_city: billing?.city ?? null,
       })
-      .select("id")
-      .single();
-    if (error) throw error;
-    let videoPaymentId: string | null = null;
-    if (addon) {
-      const { data: vp, error: vErr } = await svc
-        .from("payments")
-        .insert({ draft_token: draft.token, plan_id: addon.id, purpose: "profile_video", amount_lkr: videoDue, provider: "dummy", provider_ref: providerRef, status: "succeeded" })
-        .select("id")
-        .single();
-      if (vErr) throw vErr;
-      videoPaymentId = vp.id;
-    }
-    await svc.from("signup_drafts").update({ payment_id: pay.id, video_addon: !!addon, video_payment_id: videoPaymentId }).eq("token", draft.token);
-    return { ok: true };
+      .eq("token", draft.token);
+    return { ok: true, data: start };
   });
 }
 
@@ -175,6 +160,8 @@ export async function completeSignup(input: { password: string; confirm: string 
       phone: draft.phone,
       plan_id: draft.plan_id,
       listing_paid_until: payment.period_end,
+      billing_address: draft.billing_address,
+      billing_city: draft.billing_city,
     });
     if (vErr) {
       await svc.auth.admin.deleteUser(userId);
@@ -212,9 +199,9 @@ export async function completeSignup(input: { password: string; confirm: string 
         ...(videoAmount !== null ? { video: formatLkr(videoAmount), total: formatLkr(payment.amount_lkr + videoAmount) } : {}),
         plan: plan.name,
         period: formatDay(payment.period_start!) + " to " + formatDay(payment.period_end!),
-        reference: payment.id.slice(0, 8).toUpperCase(),
-        paid_on: formatDay(payment.created_at),
-        method: payment.provider === "free" ? "Free offer" : "Card (test payment)",
+        reference: payment.order_id ?? payment.id.slice(0, 8).toUpperCase(),
+        paid_on: formatDay(payment.paid_at ?? payment.created_at),
+        method: payment.method ?? (payment.provider === "free" ? "Free offer" : "Card"),
       },
     }).catch((e) => console.error(e));
 

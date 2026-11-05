@@ -26,6 +26,10 @@ pnpm dev
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | captcha on the booking form (skipped when unset) |
 | `CRON_SECRET` | protects `/api/cron/*`; Supabase pg_cron sends it (the same value is stored in Supabase Vault, see Scheduled jobs) |
 | `IP_HASH_SALT` | hashing customer IPs |
+| `PAYMENT_PROVIDER` | `payhere` sends payments to PayHere; anything else (or unset) records test payments that succeed at once |
+| `PAYHERE_MODE` | `live` uses www.payhere.lk; anything else the PayHere sandbox |
+| `PAYHERE_NOTIFY_URL` | local development only: a public tunnel to `/api/payhere/notify`, since PayHere cannot call localhost |
+| `PAYHERE_MERCHANT_ID`, `PAYHERE_MERCHANT_SECRET` | PayHere checkout and the payment notification. The secret is per approved domain (PayHere › Integrations), so staging and production have different ones |
 
 ## Database
 
@@ -100,6 +104,16 @@ The suite seeds its own users and data (emails on `@e2e.eventvendors.test`, name
 - Cloudflare Images: the app requests the named variants `thumbnail` (320×320 cover), `card` (800×600 cover) and `full` (1600×1600 scale-down), all public and without metadata. They are created on the current account; a new account without them returns `403 ERROR 9425 ... doesn't have variant with this name`.
 - Resend: verify the sending domain (SPF, DKIM, DMARC) and set `EMAIL_FROM` to an address on it.
 
+## PayHere
+
+Payments (sign-up, renewal, profile video) go through PayHere's hosted checkout:
+
+1. The pay action creates the order (`pending` rows in `payments` sharing an `order_id`), signs it and posts the browser to PayHere.
+2. PayHere calls `POST /api/payhere/notify` server to server. Only this marks the order paid, after checking the signature, merchant, currency and amount; it then extends the listing, books the video and emails the receipt. Repeats are harmless.
+3. The customer comes back to `/pay/return?order=…`, which waits for that confirmation and continues (the sign-up's password step, or the account page). `/pay/cancel` closes the order.
+
+Setup: add the domain under PayHere › Integrations (approval takes up to a day), copy that domain's secret into `PAYHERE_MERCHANT_SECRET`, and set `PAYMENT_PROVIDER=payhere`. PayHere rejects a `localhost` notification URL (its page just says "Something went wrong"), so locally set `PAYHERE_NOTIFY_URL` to a public tunnel (for example `cloudflared tunnel --url http://localhost:3000`, plus `/api/payhere/notify`); the sandbox integration for the `localhost` domain covers the checkout itself. Otherwise test on a deployed staging domain; sandbox test cards are listed at support.payhere.lk › Sandbox & Testing. Refunds are made in the PayHere merchant portal, then recorded with Mark refunded on Admin › Plans and payments. A chargeback notification marks the payment refunded and emails the admin list; the listing period is left for the admin to decide.
+
 ## Scheduled jobs
 
 Every schedule runs in Supabase with pg_cron (nothing in Vercel, so Vercel Hobby is fine):
@@ -108,6 +122,7 @@ Every schedule runs in Supabase with pg_cron (nothing in Vercel, so Vercel Hobby
 |---|---|---|
 | `app-cron-emails` | every 10 minutes | calls `POST /api/cron/emails`: retries failed emails (3 retries with back-off) |
 | `app-cron-reminders` | daily 02:30 UTC (08:00 Sri Lanka) | calls `POST /api/cron/reminders`: the booking confirmation reminder on day 3, listing expiry reminders 14 days and 1 day before `listing_paid_until` |
+| `payments-expire-pending` | hourly | payments still waiting for PayHere after 24 hours are marked failed |
 | `bookings-expire-unanswered` | hourly | confirmed bookings whose 14-day link expired unanswered go to Bookings to review |
 | `signup-drafts-cleanup`, `tier-checks-cleanup`, `cron-history-cleanup` | daily | delete expired sign-up drafts, old tier checks and pg_cron history older than 14 days |
 

@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { day, db, PASSWORD, seed, VENDORS } from "../support/env";
 import { png } from "../support/png";
+import { fillBilling } from "../support/ui";
 
 /** Vendors (signed in as the band): photos (real uploads), the availability calendar, account settings, renewal. */
 
@@ -137,8 +138,30 @@ test("account: renew the listing (test payment) extends it by one period", async
   const before = (await db().from("vendors").select("listing_paid_until").eq("id", seed().vendorIds.band).single()).data!.listing_paid_until!;
   await page.goto("/dashboard/account");
   await page.getByRole("button", { name: "Renew listing" }).click();
+  await fillBilling(page.locator("#renew"));
   await page.locator("#renew").getByRole("button", { name: "Pay now" }).click();
   await expect(page.getByText(/Your listing is now paid until/)).toBeVisible();
   const after = (await db().from("vendors").select("listing_paid_until").eq("id", seed().vendorIds.band).single()).data!.listing_paid_until!;
   expect(new Date(after).getTime()).toBeGreaterThan(new Date(before).getTime());
+});
+
+test("account: back from PayHere, a confirmed order continues to the account page and a cancelled one says so", async ({ page }) => {
+  const sb = db();
+  const { data: v } = await sb.from("vendors").select("plan_id, vendor_types(price_plan_id)").eq("id", seed().vendorIds.band).single();
+  const planId = v!.plan_id ?? (v!.vendor_types as unknown as { price_plan_id: number }).price_plan_id;
+  const order = (tag: string) => `EV-E2E${tag}${Date.now().toString().slice(-6)}`;
+  const paid = order("PD");
+  const left = order("LF");
+  await sb.from("payments").insert([
+    { vendor_id: seed().vendorIds.band, plan_id: planId, amount_lkr: 6000, provider: "payhere", status: "succeeded", order_id: paid, paid_at: new Date().toISOString() },
+    { vendor_id: seed().vendorIds.band, plan_id: planId, amount_lkr: 6000, provider: "payhere", status: "pending", order_id: left },
+  ]);
+
+  await page.goto(`/pay/return?order=${paid}`);
+  await expect(page).toHaveURL(/\/dashboard\/account\?payment=ok/);
+  await expect(page.getByText("Your payment is confirmed")).toBeVisible();
+
+  await page.goto(`/pay/cancel?order=${left}`);
+  await expect(page.getByText("The payment was cancelled. Nothing was charged.")).toBeVisible();
+  expect((await sb.from("payments").select("status").eq("order_id", left).single()).data!.status).toBe("cancelled");
 });

@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { finishSetup } from "@/app/actions/vendor";
 import { Alert, useAction } from "@/components/ui/form";
@@ -21,7 +20,6 @@ export default function SetupWizard({
   profileImageId: string | null;
   portfolio: PortfolioImage[];
 }) {
-  const router = useRouter();
   const type = typeById(catalog, values.vendorTypeId)!;
   const steps: { key: string; title: string; help: string }[] = [
     { key: "basics", title: "About you", help: "Your name, phone and a short bio. Customers read the bio on your profile." },
@@ -54,7 +52,10 @@ export default function SetupWizard({
     run(
       () => finishSetup(),
       (r) => {
-        if (r.ok) router.push("/dashboard");
+        // a full load on purpose: router.push could serve the /dashboard prefetched before setup was
+        // finished, which redirects back here
+        // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+        if (r.ok) window.location.assign("/dashboard");
       },
     );
 

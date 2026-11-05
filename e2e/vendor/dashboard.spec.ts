@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { day, db, FLASH, RATES, seed, USERS, VENDORS } from "../support/env";
-import { vendorSignIn } from "../support/ui";
+import { fillBilling, vendorSignIn } from "../support/ui";
 
 /** Vendors (signed in as the band): overview, flash offers, blackout dates, Loyalty Partner, requests, profile video. */
 
@@ -94,6 +94,7 @@ test("the vendor adds the profile video later from Account", async ({ page }) =>
   const video = page.locator("#video");
   await expect(video).toContainText("Profile video (one-time)");
   await expect(video).toContainText("LKR " + RATES.video.toLocaleString("en-LK"));
+  await fillBilling(video);
   await video.getByRole("button", { name: "Add a profile video" }).click();
   // the page refreshes into the "booked" state (the buy button and its message go away)
   await expect(page.locator("#video")).toContainText("Our team will contact you to arrange the filming.");

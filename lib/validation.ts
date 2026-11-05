@@ -27,6 +27,31 @@ export const signupDetailsSchema = z.object({
   phone: phoneSchema,
 });
 
+/** PayHere asks for a billing address and city. No emoji or markup: its page rejects them. */
+const billingText = (min: number, max: number, empty: string, what: string) =>
+  z
+    .string()
+    .trim()
+    .min(1, empty)
+    .min(min, `${what} is too short.`)
+    .max(max, `${what} is too long.`)
+    .regex(/^[\p{L}\p{N}\s.,'/#&()-]+$/u, `${what}: use letters, numbers and simple punctuation only.`);
+
+export const billingSchema = z.object({
+  address: billingText(3, 200, "Enter your billing address.", "Address"),
+  city: billingText(2, 80, "Enter your city.", "City"),
+});
+
+/** The billing details, or the first problem with each field (keyed billing_address / billing_city for the form). */
+export function parseBilling(input: { address: string; city: string }) {
+  const parsed = billingSchema.safeParse(input);
+  if (parsed.success) return { billing: parsed.data };
+  const fields: Record<string, string> = {};
+  for (const i of parsed.error.issues) fields["billing_" + String(i.path[0])] ??= i.message;
+  return { fields };
+}
+export type Billing = z.infer<typeof billingSchema>;
+
 export const urlSchema = z
   .string()
   .trim()
