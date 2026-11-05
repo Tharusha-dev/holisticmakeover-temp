@@ -14,6 +14,10 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Static reference design the app was ported from
     "eventvendors-site/**",
+    // generated test reports
+    "playwright-report/**",
+    "e2e-live/report/html/**",
+    "e2e-live/.results/**",
   ]),
 ]);
 
