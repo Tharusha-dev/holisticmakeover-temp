@@ -41,18 +41,5 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# playwright
-/e2e/.auth/
-/playwright-report/
-/test-results/
-
-# live e2e run artifacts (state, screenshots, report)
-/e2e-live/.state/
-/e2e-live/.results/
-/e2e-live/report/shots/
-/e2e-live/report/html/
-/e2e-live/report/results.json
-/e2e-live/report/manifest.jsonl
-/e2e-live/report/index.html
-/e2e-live/report-run*/
-/e2e-live/report-final/
+# handover document builds
+/docs/handover/dist/

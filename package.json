@@ -1,5 +1,5 @@
 {
-  "name": "eventvendors.lk",
+  "name": "holisticmakeover.lk",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -7,30 +7,21 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "seed:admin": "node --env-file=.env.local scripts/seed-admin.mjs",
-    "typecheck": "next typegen && tsc --noEmit",
-    "test:e2e": "scripts/e2e-local.sh",
-    "test:e2e:report": "playwright show-report",
-    "test:e2e:remote": "scripts/e2e-remote.sh"
+    "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {
-    "@supabase/ssr": "0.12.7",
     "@supabase/supabase-js": "2.117.2",
     "next": "16.4.2",
     "react": "19.3.0",
     "react-dom": "19.3.0",
-    "server-only": "0.0.1",
-    "zod": "4.6.5"
+    "server-only": "0.0.1"
   },
   "devDependencies": {
-    "@playwright/test": "1.56.1",
-    "@tailwindcss/turbopack": "^4",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.4.2",
-    "tailwindcss": "^4",
     "typescript": "^5"
   },
   "packageManager": "pnpm@11.24.0"
