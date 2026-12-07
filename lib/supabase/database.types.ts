@@ -101,58 +101,66 @@ export type Database = {
       }
       attribute_defs: {
         Row: {
-          parent_def_id: number | null
           id: number
           key: string
           kind: string
           label: string
+          parent_def_id: number | null
           required: boolean
         }
         Insert: {
-          parent_def_id?: number | null
           id?: never
           key: string
           kind: string
           label: string
+          parent_def_id?: number | null
           required?: boolean
         }
         Update: {
-          parent_def_id?: number | null
           id?: never
           key?: string
           kind?: string
           label?: string
+          parent_def_id?: number | null
           required?: boolean
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "attribute_defs_parent_def_id_fkey"
+            columns: ["parent_def_id"]
+            isOneToOne: false
+            referencedRelation: "attribute_defs"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       attribute_options: {
         Row: {
-          parent_option_id: number | null
           attribute_def_id: number
           hidden: boolean
           id: number
           label: string
+          parent_option_id: number | null
           sort: number
           value: string
           vendor_type_id: number | null
         }
         Insert: {
-          parent_option_id?: number | null
           attribute_def_id: number
           hidden?: boolean
           id?: never
           label: string
+          parent_option_id?: number | null
           sort?: number
           value: string
           vendor_type_id?: number | null
         }
         Update: {
-          parent_option_id?: number | null
           attribute_def_id?: number
           hidden?: boolean
           id?: never
           label?: string
+          parent_option_id?: number | null
           sort?: number
           value?: string
           vendor_type_id?: number | null
@@ -163,6 +171,13 @@ export type Database = {
             columns: ["attribute_def_id"]
             isOneToOne: false
             referencedRelation: "attribute_defs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "attribute_options_parent_option_id_fkey"
+            columns: ["parent_option_id"]
+            isOneToOne: false
+            referencedRelation: "attribute_options"
             referencedColumns: ["id"]
           },
           {
@@ -386,6 +401,8 @@ export type Database = {
           ends_at: string
           event_type: string
           flash_offer_id: string | null
+          guest_rooms: number | null
+          guests: number | null
           id: string
           ip_hash: string | null
           location_detail: string | null
@@ -412,6 +429,8 @@ export type Database = {
           vendor_confirmed_at: string | null
           vendor_id: string
           vendor_type_id: number
+          venue_space_id: string | null
+          venue_space_name: string | null
         }
         Insert: {
           booking_value_lkr?: number | null
@@ -431,6 +450,8 @@ export type Database = {
           ends_at: string
           event_type: string
           flash_offer_id?: string | null
+          guest_rooms?: number | null
+          guests?: number | null
           id?: string
           ip_hash?: string | null
           location_detail?: string | null
@@ -457,6 +478,8 @@ export type Database = {
           vendor_confirmed_at?: string | null
           vendor_id: string
           vendor_type_id: number
+          venue_space_id?: string | null
+          venue_space_name?: string | null
         }
         Update: {
           booking_value_lkr?: number | null
@@ -476,6 +499,8 @@ export type Database = {
           ends_at?: string
           event_type?: string
           flash_offer_id?: string | null
+          guest_rooms?: number | null
+          guests?: number | null
           id?: string
           ip_hash?: string | null
           location_detail?: string | null
@@ -502,6 +527,8 @@ export type Database = {
           vendor_confirmed_at?: string | null
           vendor_id?: string
           vendor_type_id?: number
+          venue_space_id?: string | null
+          venue_space_name?: string | null
         }
         Relationships: [
           {
@@ -544,6 +571,13 @@ export type Database = {
             columns: ["vendor_type_id"]
             isOneToOne: false
             referencedRelation: "vendor_types"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "booking_requests_venue_space_id_fkey"
+            columns: ["venue_space_id"]
+            isOneToOne: false
+            referencedRelation: "venue_spaces"
             referencedColumns: ["id"]
           },
         ]
@@ -779,6 +813,7 @@ export type Database = {
           max_pct: number
           name: string
           starts_at: string
+          vendors_choose_pct: boolean
         }
         Insert: {
           audience?: string
@@ -791,6 +826,7 @@ export type Database = {
           max_pct: number
           name: string
           starts_at: string
+          vendors_choose_pct?: boolean
         }
         Update: {
           audience?: string
@@ -803,6 +839,7 @@ export type Database = {
           max_pct?: number
           name?: string
           starts_at?: string
+          vendors_choose_pct?: boolean
         }
         Relationships: []
       }
@@ -836,7 +873,9 @@ export type Database = {
           hidden: boolean
           id: number
           is_online: boolean
+          kind: string
           name: string
+          parent_id: number | null
           sort: number
         }
         Insert: {
@@ -844,7 +883,9 @@ export type Database = {
           hidden?: boolean
           id?: never
           is_online?: boolean
+          kind?: string
           name: string
+          parent_id?: number | null
           sort?: number
         }
         Update: {
@@ -852,72 +893,82 @@ export type Database = {
           hidden?: boolean
           id?: never
           is_online?: boolean
+          kind?: string
           name?: string
+          parent_id?: number | null
           sort?: number
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "locations_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       payments: {
         Row: {
-          order_id: string | null
-          gateway_payment_id: string | null
-          method: string | null
-          paid_at: string | null
-          raw_notify: Json | null
           amount_lkr: number
           created_at: string
           created_by: string | null
           draft_token: string | null
+          gateway_payment_id: string | null
           id: string
+          method: string | null
           note: string | null
+          order_id: string | null
+          paid_at: string | null
           period_end: string | null
           period_start: string | null
           plan_id: number
           provider: string
           provider_ref: string | null
           purpose: string
+          raw_notify: Json | null
           status: string
           vendor_id: string | null
         }
         Insert: {
-          order_id?: string | null
-          gateway_payment_id?: string | null
-          method?: string | null
-          paid_at?: string | null
-          raw_notify?: Json | null
           amount_lkr: number
           created_at?: string
           created_by?: string | null
           draft_token?: string | null
+          gateway_payment_id?: string | null
           id?: string
+          method?: string | null
           note?: string | null
+          order_id?: string | null
+          paid_at?: string | null
           period_end?: string | null
           period_start?: string | null
           plan_id: number
           provider: string
           provider_ref?: string | null
           purpose?: string
+          raw_notify?: Json | null
           status: string
           vendor_id?: string | null
         }
         Update: {
-          order_id?: string | null
-          gateway_payment_id?: string | null
-          method?: string | null
-          paid_at?: string | null
-          raw_notify?: Json | null
           amount_lkr?: number
           created_at?: string
           created_by?: string | null
           draft_token?: string | null
+          gateway_payment_id?: string | null
           id?: string
+          method?: string | null
           note?: string | null
+          order_id?: string | null
+          paid_at?: string | null
           period_end?: string | null
           period_start?: string | null
           plan_id?: number
           provider?: string
           provider_ref?: string | null
           purpose?: string
+          raw_notify?: Json | null
           status?: string
           vendor_id?: string | null
         }
@@ -1310,6 +1361,7 @@ export type Database = {
           id: string
           kind: string
           sort: number
+          space_id: string | null
           vendor_id: string
           width: number | null
         }
@@ -1320,6 +1372,7 @@ export type Database = {
           id?: string
           kind: string
           sort?: number
+          space_id?: string | null
           vendor_id: string
           width?: number | null
         }
@@ -1330,10 +1383,18 @@ export type Database = {
           id?: string
           kind?: string
           sort?: number
+          space_id?: string | null
           vendor_id?: string
           width?: number | null
         }
         Relationships: [
+          {
+            foreignKeyName: "vendor_images_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: false
+            referencedRelation: "venue_spaces"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "vendor_images_vendor_id_fkey"
             columns: ["vendor_id"]
@@ -1528,8 +1589,23 @@ export type Database = {
           updated_at: string
           username: string
           vendor_type_id: number
+          venue_address: string | null
+          venue_airport_km: number | null
+          venue_built_year: number | null
+          venue_faqs: Json
+          venue_getting_there: string | null
+          venue_guest_rooms: number | null
+          venue_largest_space_sqft: number | null
+          venue_max_guests: number | null
+          venue_parking: string | null
+          venue_parking_spaces: number | null
+          venue_policies: Json
+          venue_renovated_year: number | null
+          venue_seasons: Json | null
+          venue_total_space_sqft: number | null
           verified: boolean
           verified_at: string | null
+          youtube_video_id: string | null
         }
         Insert: {
           billing_address?: string | null
@@ -1555,8 +1631,23 @@ export type Database = {
           updated_at?: string
           username: string
           vendor_type_id: number
+          venue_address?: string | null
+          venue_airport_km?: number | null
+          venue_built_year?: number | null
+          venue_faqs?: Json
+          venue_getting_there?: string | null
+          venue_guest_rooms?: number | null
+          venue_largest_space_sqft?: number | null
+          venue_max_guests?: number | null
+          venue_parking?: string | null
+          venue_parking_spaces?: number | null
+          venue_policies?: Json
+          venue_renovated_year?: number | null
+          venue_seasons?: Json | null
+          venue_total_space_sqft?: number | null
           verified?: boolean
           verified_at?: string | null
+          youtube_video_id?: string | null
         }
         Update: {
           billing_address?: string | null
@@ -1582,8 +1673,23 @@ export type Database = {
           updated_at?: string
           username?: string
           vendor_type_id?: number
+          venue_address?: string | null
+          venue_airport_km?: number | null
+          venue_built_year?: number | null
+          venue_faqs?: Json
+          venue_getting_there?: string | null
+          venue_guest_rooms?: number | null
+          venue_largest_space_sqft?: number | null
+          venue_max_guests?: number | null
+          venue_parking?: string | null
+          venue_parking_spaces?: number | null
+          venue_policies?: Json
+          venue_renovated_year?: number | null
+          venue_seasons?: Json | null
+          venue_total_space_sqft?: number | null
           verified?: boolean
           verified_at?: string | null
+          youtube_video_id?: string | null
         }
         Relationships: [
           {
@@ -1598,6 +1704,100 @@ export type Database = {
             columns: ["vendor_type_id"]
             isOneToOne: false
             referencedRelation: "vendor_types"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      venue_spaces: {
+        Row: {
+          area_sqft: number | null
+          cap_banquet: number | null
+          cap_boardroom: number | null
+          cap_cabaret: number | null
+          cap_classroom: number | null
+          cap_reception: number | null
+          cap_theatre: number | null
+          cap_ushape: number | null
+          ceiling_ft: number | null
+          created_at: string
+          floor_level: string | null
+          floor_plan_path: string | null
+          id: string
+          length_ft: number | null
+          name: string
+          setting: string
+          sort: number
+          tour_url: string | null
+          updated_at: string
+          vendor_id: string
+          width_ft: number | null
+        }
+        Insert: {
+          area_sqft?: number | null
+          cap_banquet?: number | null
+          cap_boardroom?: number | null
+          cap_cabaret?: number | null
+          cap_classroom?: number | null
+          cap_reception?: number | null
+          cap_theatre?: number | null
+          cap_ushape?: number | null
+          ceiling_ft?: number | null
+          created_at?: string
+          floor_level?: string | null
+          floor_plan_path?: string | null
+          id?: string
+          length_ft?: number | null
+          name: string
+          setting?: string
+          sort?: number
+          tour_url?: string | null
+          updated_at?: string
+          vendor_id: string
+          width_ft?: number | null
+        }
+        Update: {
+          area_sqft?: number | null
+          cap_banquet?: number | null
+          cap_boardroom?: number | null
+          cap_cabaret?: number | null
+          cap_classroom?: number | null
+          cap_reception?: number | null
+          cap_theatre?: number | null
+          cap_ushape?: number | null
+          ceiling_ft?: number | null
+          created_at?: string
+          floor_level?: string | null
+          floor_plan_path?: string | null
+          id?: string
+          length_ft?: number | null
+          name?: string
+          setting?: string
+          sort?: number
+          tour_url?: string | null
+          updated_at?: string
+          vendor_id?: string
+          width_ft?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "venue_spaces_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "admin_vendor_list"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "venue_spaces_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "vendor_public"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "venue_spaces_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "vendors"
             referencedColumns: ["id"]
           },
         ]
@@ -1672,7 +1872,22 @@ export type Database = {
           updated_at: string | null
           username: string | null
           vendor_type_id: number | null
+          venue_address: string | null
+          venue_airport_km: number | null
+          venue_built_year: number | null
+          venue_faqs: Json | null
+          venue_getting_there: string | null
+          venue_guest_rooms: number | null
+          venue_largest_space_sqft: number | null
+          venue_max_guests: number | null
+          venue_parking: string | null
+          venue_parking_spaces: number | null
+          venue_policies: Json | null
+          venue_renovated_year: number | null
+          venue_seasons: Json | null
+          venue_total_space_sqft: number | null
           verified: boolean | null
+          youtube_video_id: string | null
         }
         Relationships: [
           {
@@ -1696,12 +1911,12 @@ export type Database = {
         Args: {
           p_audience: string
           p_ends_at: string
-          p_groups?: string[]
           p_max_pct: number
           p_name: string
           p_starts_at: string
           p_type_ids?: number[]
           p_vendor_ids?: string[]
+          p_vendors_choose_pct: boolean
         }
         Returns: string
       }
@@ -1725,6 +1940,8 @@ export type Database = {
           ends_at: string
           event_type: string
           flash_offer_id: string | null
+          guest_rooms: number | null
+          guests: number | null
           id: string
           ip_hash: string | null
           location_detail: string | null
@@ -1751,6 +1968,8 @@ export type Database = {
           vendor_confirmed_at: string | null
           vendor_id: string
           vendor_type_id: number
+          venue_space_id: string | null
+          venue_space_name: string | null
         }
         SetofOptions: {
           from: "*"
@@ -1779,6 +1998,8 @@ export type Database = {
           ends_at: string
           event_type: string
           flash_offer_id: string | null
+          guest_rooms: number | null
+          guests: number | null
           id: string
           ip_hash: string | null
           location_detail: string | null
@@ -1805,6 +2026,8 @@ export type Database = {
           vendor_confirmed_at: string | null
           vendor_id: string
           vendor_type_id: number
+          venue_space_id: string | null
+          venue_space_name: string | null
         }
         SetofOptions: {
           from: "*"
@@ -1855,6 +2078,8 @@ export type Database = {
           ends_at: string
           event_type: string
           flash_offer_id: string | null
+          guest_rooms: number | null
+          guests: number | null
           id: string
           ip_hash: string | null
           location_detail: string | null
@@ -1881,6 +2106,8 @@ export type Database = {
           vendor_confirmed_at: string | null
           vendor_id: string
           vendor_type_id: number
+          venue_space_id: string | null
+          venue_space_name: string | null
         }
         SetofOptions: {
           from: "*"
@@ -1923,6 +2150,7 @@ export type Database = {
           type_key: string
           type_name: string
           username: string
+          venue: Json
           verified: boolean
         }[]
       }

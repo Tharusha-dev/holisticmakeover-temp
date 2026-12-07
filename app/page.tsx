@@ -1,36 +1,99 @@
 import Form from "next/form";
 import Link from "next/link";
-import { FocusIcon } from "@/components/icons";
+import HeroVideo from "@/components/HeroVideo";
+import { CheckIcon, FocusIcon } from "@/components/icons";
 import ProviderCard from "@/components/ProviderCard";
+import WherePicker from "@/components/WherePicker";
 import { getCatalog } from "@/lib/catalog";
-import { locationGroups } from "@/lib/catalog-types";
+import { categoryByKey, CATEGORY, focusAreas } from "@/lib/catalog-types";
+import { COMPANY, SISTER_NAME, SITE_DOMAIN, SITE_NAME } from "@/lib/company";
 import { evUrl } from "@/lib/env";
-import { focusOf } from "@/lib/focus";
+import { type Facts, getFacts, hasMemberDiscount, pct, planEvery, planPrice } from "@/lib/facts";
+import { focusOf, focusWords } from "@/lib/focus";
 import { featuredProviders } from "@/lib/search";
 
-/** Statically rendered from cached reads: the option lists (hours) and a few providers (minutes). */
+type Faq = [q: string, a: string];
+
+/** The questions at the foot of the page. Prices and discounts are the admin's current ones. */
+function faq(f: Facts, member: boolean): Faq[] {
+  const list: Faq[] = [
+    [
+      "How do I find a provider?",
+      "Choose a focus area, where you are (or Online) and when you’d like to start. Filter by specialty, language and female or male provider, then send a free request.",
+    ],
+    ["Does it cost anything?", "No. Searching and sending requests are free, there is no booking fee, and you pay the provider directly."],
+  ];
+  if (member)
+    list.push([
+      "What are Silver and Gold members?",
+      `Every customer is a Silver member from their first visit and gets ${pct(f.silver)} off with providers who give member discounts. After ${f.goldBookings} verified bookings on ${SITE_DOMAIN} or ${SISTER_NAME} you become Gold and get ${pct(f.gold)} off. One discount applies per booking.`,
+    ]);
+  list.push([
+    "How do the two websites work together?",
+    `Both websites are run by ${COMPANY} and share one listing per provider. You can find, view and book a provider on either one${member ? ", and your membership works on both" : ""}.`,
+  ]);
+  if (f.listing)
+    list.push([
+      "How much does it cost to list my business?",
+      `${planPrice(f.listing)} ${planEvery(f.listing)}, nett, featured on both websites.${f.video ? ` An optional profile video costs ${planPrice(f.video)}, one time.` : ""} No commission.`,
+    ]);
+  list.push(["Is this medical advice?", "No. Content here is general guidance. Check with your doctor before starting a new programme or treatment."]);
+  return list;
+}
+
+const PLAN: [when: string, title: string, text: string][] = [
+  ["12 weeks", "Fitness and nutrition", "Start training and a healthy eating plan with a trainer or nutritionist."],
+  ["10 weeks", "Calm and focus", "Begin weekly yoga or meditation sessions."],
+  ["8 weeks", "Smile and hair", "An early cosmetic dental check, so treatment can settle, and start a hair or scalp plan."],
+  ["6 weeks", "Skin plan", "Start an esthetician’s plan, with trials well before the day."],
+  ["Event week", "Final touches", "Light sessions, rest and your last appointments."],
+];
+
+/** Statically rendered from cached reads: the option lists and prices (hours) and a few providers (minutes). */
 export default async function Home() {
-  const [catalog, featured] = await Promise.all([getCatalog(), featuredProviders()]);
-  const groups = locationGroups(catalog);
+  const [catalog, featured, facts] = await Promise.all([getCatalog(), featuredProviders(), getFacts()]);
+  const areas = focusAreas(catalog);
+  const member = hasMemberDiscount(facts);
+  const words = focusWords(areas.map((a) => a.key));
+  const trust = ["Verified providers", "Free to search and request", "No booking fees", ...(member ? ["Member discounts"] : [])];
+
+  const why: [title: string, text: string][] = [
+    ["Find by specialty", "Strength, Toning, Yoga, Bridal glow and more."],
+    ["Verified providers", "Our team checks every business and adds a Verified badge."],
+    ["Your choice of provider", "Filter for a female or male trainer or therapist, and by language."],
+  ];
+  if (member) why.push(["Save as a member", `${pct(facts.silver)} off from your first visit, and ${pct(facts.gold)} as a Gold member.`]);
+
+  const usps: [title: string, text: string][] = [
+    ["Both sites", `Featured here and in Event Prep on ${SISTER_NAME}, for one price.`],
+    ["Found by specialty", "Customers filter by what you offer, such as Strength or Toning."],
+    ["Search by date", "Customers see you when you have time for them."],
+    ["Booking requests", "Each request arrives by email with the details and a Booking ID."],
+    ["Direct", member ? `No commission. Instead, give members ${pct(facts.silver)} (Silver) or ${pct(facts.gold)} (Gold) off.` : "Customers contact and pay you directly. No commission."],
+    ["Verified", "Our team checks each business and adds a Verified badge. New listings start as Unverified."],
+  ];
+  if (facts.video) usps.push(["Profile video", "Filmed by our team, for your page and your social media."]);
+  if (facts.listing) usps.push([facts.listing.periodMonths === 12 ? "One yearly price" : "One flat price", `${planPrice(facts.listing)} ${planEvery(facts.listing)}. No monthly bills.`]);
 
   return (
     <>
       <div className="hero">
+        <HeroVideo />
         <div className="wrap">
           <div>
-            <p className="eyebrow">Event Prep · by Mentspire</p>
+            <p className="eyebrow">Event Prep · by MentSpire</p>
             <h1>
-              Body, mind, skin and smile. <em>Ready for the big day.</em>
+              <span className="cap">{words}.</span> <em>Ready for the big day.</em>
             </h1>
             <p className="lead">
-              Find trainers, yoga and meditation teachers, estheticians and cosmetic dentists who can start with you weeks or months before your event, or simply when
-              you&apos;re ready for a better version of yourself.
+              Trainers, yoga and meditation teachers, estheticians, hair clinics and cosmetic dentists who can start weeks or months before your event, or whenever you want a
+              change. Searching and sending requests are free.
             </p>
             <ul className="quad" aria-label="The holistic makeover">
-              <li>Body</li>
-              <li>Mind</li>
-              <li>Skin</li>
-              <li>Smile</li>
+              {areas.map((t) => {
+                const w = focusOf(t.key).word;
+                return w ? <li key={t.key}>{w}</li> : null;
+              })}
             </ul>
           </div>
 
@@ -39,34 +102,14 @@ export default async function Home() {
               What do you want to work on?
               <select id="q-type" name="type" defaultValue="">
                 <option value="">All focus areas</option>
-                {catalog.types.map((t) => (
+                {areas.map((t) => (
                   <option key={t.key} value={t.key}>
                     {t.name}
                   </option>
                 ))}
               </select>
             </label>
-            <label className="field" htmlFor="q-loc">
-              Where?
-              <select id="q-loc" name="loc" defaultValue="">
-                <option value="">Any location</option>
-                {groups.map((g) =>
-                  g.options[0]?.isOnline ? (
-                    <option key="online" value="online">
-                      {g.options[0].name}
-                    </option>
-                  ) : (
-                    <optgroup key={g.label} label={g.label}>
-                      {g.options.map((l) => (
-                        <option key={l.id} value={l.id}>
-                          {l.name}
-                        </option>
-                      ))}
-                    </optgroup>
-                  ),
-                )}
-              </select>
-            </label>
+            <WherePicker places={{ locations: catalog.locations }} online={!!categoryByKey(catalog, CATEGORY)?.allowsOnline} />
             <label className="field" htmlFor="q-date">
               When would you like to start? (optional)
               <input id="q-date" name="date" type="date" />
@@ -75,22 +118,32 @@ export default async function Home() {
               Find providers
             </button>
           </Form>
+
+          <ul className="trust">
+            {trust.map((t) => (
+              <li key={t}>
+                <CheckIcon />
+                {t}
+              </li>
+            ))}
+          </ul>
         </div>
       </div>
 
       <section className="band" id="areas">
         <div className="wrap">
           <div className="head">
-            <p className="eyebrow">Focus areas</p>
             <h2>Work on one, or combine them all</h2>
-            <p className="lead">Each focus area stands on its own. Pick the ones that matter to you; every provider lists in the area that fits them.</p>
+            <p className="lead">{`${areas.length === 5 ? "Five" : areas.length} focus areas. Then filter by specialty, such as Strength, Toning, Yoga or Bridal glow.`}</p>
           </div>
           <div className="areas">
-            {catalog.types.map((t) => {
+            {areas.map((t, i) => {
               const f = focusOf(t.key);
               return (
-                <Link className="area" key={t.key} href={`/search?type=${t.key}`}>
-                  <FocusIcon name={f.icon} />
+                <Link className={`area tone-${i % 5}`} key={t.key} href={`/search?type=${t.key}`}>
+                  <span className="area-ic">
+                    <FocusIcon name={f.icon} />
+                  </span>
                   <b>{t.name}</b>
                   <span>{f.blurb}</span>
                 </Link>
@@ -104,7 +157,6 @@ export default async function Home() {
         <div className="wrap">
           <div className="head-row">
             <div className="head" style={{ margin: 0 }}>
-              <p className="eyebrow">Providers</p>
               <h2 id="featured-title">Ready to start with you</h2>
             </div>
             <Link className="btn ghost" href="/search">
@@ -124,39 +176,68 @@ export default async function Home() {
         </div>
       </section>
 
-      <section className="band plan" aria-labelledby="plan-title">
+      <section className="band soft" id="how" aria-labelledby="how-title">
         <div className="wrap">
           <div className="head">
-            <p className="eyebrow">Plan ahead</p>
-            <h2 id="plan-title">Start three months before the big day</h2>
+            <h2 id="how-title">How it works</h2>
+            <p className="lead">Free for you. You pay the provider directly.</p>
+          </div>
+          <ol className="tiles how">
+            <li>
+              <h3>Search</h3>
+              <p>Choose a focus area, where you are and when you’d like to start.</p>
+            </li>
+            <li>
+              <h3>Open the profile</h3>
+              <p>See each provider&apos;s photos, video, specialties and the times they are free.</p>
+            </li>
+            <li>
+              <h3>Request</h3>
+              <p>Send a free booking request. You get a Booking ID by email.</p>
+            </li>
+            <li>
+              <h3>Provider confirms</h3>
+              <p>They reply to agree the details, and you tap “Yes, I booked”.{member && " Members get their discount off the provider’s standard fee."}</p>
+            </li>
+            <li>
+              <h3>Pay the provider</h3>
+              <p>Pay them directly. We never take payment from customers.</p>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <section className="band" id="why" aria-labelledby="why-title">
+        <div className="wrap">
+          <div className="head">
+            <h2 id="why-title">Why book through {SITE_NAME}</h2>
+            <p className="lead">The right provider, ready when you are.</p>
+          </div>
+          <div className="tiles">
+            {why.map(([title, text]) => (
+              <div key={title}>
+                <h3>{title}</h3>
+                <p>{text}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="band flush" id="plan" aria-labelledby="plan-title">
+        <div className="wrap">
+          <div className="head">
+            <h2 id="plan-title">Plan ahead: start three months before the big day</h2>
             <p className="lead">A typical holistic makeover, counted back from the event. Your providers will tailor it to you.</p>
           </div>
-          <ol className="line">
-            <li className="step">
-              <span className="wk">12 weeks</span>
-              <b>Fitness and nutrition</b>
-              <p>Start training and a healthy eating plan with a trainer or nutritionist.</p>
-            </li>
-            <li className="step">
-              <span className="wk">10 weeks</span>
-              <b>Calm and focus</b>
-              <p>Begin weekly yoga or meditation sessions.</p>
-            </li>
-            <li className="step">
-              <span className="wk">8 weeks</span>
-              <b>Smile check</b>
-              <p>See a cosmetic dentist early, so any treatment has time to settle.</p>
-            </li>
-            <li className="step">
-              <span className="wk">6 weeks</span>
-              <b>Skin plan</b>
-              <p>Start an esthetician&apos;s plan, with trials well before the day.</p>
-            </li>
-            <li className="step">
-              <span className="wk">Event week</span>
-              <b>Final touches</b>
-              <p>Light sessions, rest and your last appointments.</p>
-            </li>
+          <ol className="tiles weeks">
+            {PLAN.map(([when, title, text]) => (
+              <li key={when}>
+                <span className="tag-pill">{when}</span>
+                <h3>{title}</h3>
+                <p>{text}</p>
+              </li>
+            ))}
           </ol>
           <p className="fine">
             This is general guidance, not medical advice. Speak to your doctor before starting a new fitness, diet or treatment plan. Each provider is responsible for their own
@@ -165,76 +246,108 @@ export default async function Home() {
         </div>
       </section>
 
-      <section className="band" aria-labelledby="how-title">
-        <div className="wrap">
-          <div className="head">
-            <p className="eyebrow">How it works</p>
-            <h2 id="how-title">Find here, book directly with the provider</h2>
+      {member && (
+        <section className="band soft" id="members" aria-labelledby="mem-title">
+          <div className="wrap">
+            <div className="head">
+              <h2 id="mem-title">One membership, two websites</h2>
+              <p className="lead">
+                Your discounts work here and on {SISTER_NAME}. One discount per booking: the member discount or a flash offer, whichever is higher.
+              </p>
+            </div>
+            <div className="tiers">
+              <div className="tier silver">
+                <span className="tier-k">Silver</span>
+                <strong>{pct(facts.silver)} off</strong>
+                <p>Every customer, from your first visit. No sign-up needed.</p>
+              </div>
+              <div className="tier gold">
+                <span className="tier-k">Gold</span>
+                <strong>{pct(facts.gold)} off</strong>
+                <p>
+                  After {facts.goldBookings} verified bookings on {SITE_DOMAIN} or {SISTER_NAME}.
+                </p>
+              </div>
+            </div>
+            <p className="fine">Some providers exclude a few peak dates. You’ll see this on their profile.</p>
           </div>
-          <ol className="how">
-            <li>
-              <b>Search</b>
-              <p>Choose a focus area, a location and the date you want to start.</p>
-            </li>
-            <li>
-              <b>Open the profile</b>
-              <p>Each provider&apos;s profile and calendar are on eventvendors.lk.</p>
-            </li>
-            <li>
-              <b>Request</b>
-              <p>Send a tentative booking there. You get a Booking ID by email.</p>
-            </li>
-            <li>
-              <b>Provider confirms</b>
-              <p>They reply to agree the details, and you tap “Yes, I booked”.</p>
-            </li>
-            <li>
-              <b>Pay the provider</b>
-              <p>Pay them directly. We never take payment from customers.</p>
-            </li>
-          </ol>
+        </section>
+      )}
+
+      <section className="ev-band" aria-labelledby="ev-title">
+        <div className="wrap">
+          <div>
+            <p className="eyebrow">Planning an event?</p>
+            <h2 id="ev-title">Find your band, photographer and venue on {SISTER_NAME}</h2>
+            <p>Only vendors who are free on your date show up.</p>
+          </div>
+          <a className="btn gold" href={evUrl("/")}>
+            Go to {SISTER_NAME}
+          </a>
         </div>
       </section>
 
-      <section className="band pro" id="providers" aria-labelledby="pro-title">
+      <section className="band" id="providers" aria-labelledby="pro-title">
         <div className="wrap">
-          <div>
-            <p className="eyebrow">For providers</p>
+          <div className="head">
             <h2 id="pro-title">One listing. Two shop windows.</h2>
-            <p className="lead" style={{ marginTop: 14 }}>
-              List once in Event Prep on eventvendors.lk and appear here too, in front of couples, families and anyone preparing for a better version of themselves.
+            <p className="lead">
+              Your listing appears here and in Event Prep on {SISTER_NAME}. Booking requests by email, and no commission{member ? ": instead, a member discount" : ""}.
             </p>
-            <div className="facts">
-              <div className="fact">
-                <span className="k">Both sites</span>
-                <p>Your profile shows here and in Event Prep on eventvendors.lk.</p>
+          </div>
+          <div className="usps">
+            {usps.map(([title, text]) => (
+              <div key={title}>
+                <b>{title}</b>
+                <p>{text}</p>
               </div>
-              <div className="fact">
-                <span className="k">Direct</span>
-                <p>Customers contact and pay you directly. No commission on any booking.</p>
+            ))}
+          </div>
+          <div className="pcards">
+            {facts.listing && (
+              <div className="pcard">
+                <span className="tag-pill teal">Listing</span>
+                <strong>{planPrice(facts.listing)}</strong>
+                <p>Paid {planEvery(facts.listing)}, nett. Featured on both websites.</p>
               </div>
-              <div className="fact">
-                <span className="k">You choose</span>
-                <p>Your services, your focus area and the dates you are available.</p>
+            )}
+            {facts.video && (
+              <div className="pcard">
+                <span className="tag-pill blush">Optional</span>
+                <strong>{planPrice(facts.video)}</strong>
+                <p>{facts.video.note || "Profile video, filmed and edited by our team. One time."}</p>
               </div>
-              <div className="fact">
-                <span className="k">Verified</span>
-                <p>Every new listing is checked, so customers can trust what they see.</p>
-              </div>
+            )}
+            <div className="pcard">
+              <span className="tag-pill lilac">No commission</span>
+              <strong>{member ? `${pct(facts.silver)} / ${pct(facts.gold)}` : "0%"}</strong>
+              <p>{member ? "Instead, give our Silver and Gold members a discount." : "You keep everything the customer pays you."}</p>
             </div>
           </div>
-          <div className="pro-card">
-            <h3>List your service</h3>
-            <p>Sign-up, payment and your profile are handled on eventvendors.lk. Choose Event Prep and your focus area there.</p>
-            <ol>
-              <li>Choose your focus area and add your details</li>
-              <li>Pay the listing fee through PayHere</li>
-              <li>Complete your profile and availability</li>
-              <li>Go live here and on eventvendors.lk</li>
-            </ol>
+          <div className="pro-cta">
             <a className="btn primary" href={evUrl("/join", "?category=event_prep")}>
-              List your service on eventvendors.lk ↗
+              List your service
             </a>
+            <span>
+              Sign-up and your dashboard are on {SISTER_NAME}. Pay by card (PayHere), payment link or bank transfer.
+              {member && ` No commission. Instead, give our members ${pct(facts.silver)} (Silver) or ${pct(facts.gold)} (Gold) off.`}
+            </span>
+          </div>
+        </div>
+      </section>
+
+      <section className="band soft" id="faq" aria-labelledby="faq-title">
+        <div className="wrap narrow">
+          <div className="head">
+            <h2 id="faq-title">Questions</h2>
+          </div>
+          <div className="faq">
+            {faq(facts, member).map(([q, a]) => (
+              <details key={q}>
+                <summary>{q}</summary>
+                <p>{a}</p>
+              </details>
+            ))}
           </div>
         </div>
       </section>

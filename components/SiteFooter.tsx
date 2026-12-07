@@ -1,36 +1,79 @@
+import Link from "next/link";
+import { getCatalog } from "@/lib/catalog";
+import { focusAreas } from "@/lib/catalog-types";
+import { ADDRESS, COMPANY, CONTACT_EMAIL, PHONE, PHONE_HREF, SISTER_NAME, SITE_NAME, TAGLINE } from "@/lib/company";
 import { evUrl } from "@/lib/env";
 
-export default function SiteFooter() {
+/** Four columns: the site and company, the focus areas (from the catalog), providers, company links. */
+export default async function SiteFooter() {
+  const areas = focusAreas(await getCatalog());
   return (
     <footer className="site-foot">
+      <div className="wrap cols">
+        <div className="co">
+          <p>
+            <b>{SITE_NAME}</b>
+          </p>
+          <p>{TAGLINE}.</p>
+          <p style={{ marginTop: 12 }}>
+            {COMPANY}
+            <br />
+            {ADDRESS}
+            <br />
+            <a href={PHONE_HREF}>{PHONE}</a> (phone and WhatsApp)
+            <br />
+            <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
+          </p>
+        </div>
+        <div>
+          <b>Find a provider</b>
+          <ul>
+            {areas.map((t) => (
+              <li key={t.key}>
+                <Link href={`/search?type=${t.key}`}>{t.name}</Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div>
+          <b>For providers</b>
+          <ul>
+            <li>
+              <a href={evUrl("/join", "?category=event_prep")}>List your service</a>
+            </li>
+            <li>
+              <Link href="/#providers">Pricing</Link>
+            </li>
+            <li>
+              <a href={evUrl("/", "#signin")}>Provider sign in</a>
+            </li>
+          </ul>
+        </div>
+        <div>
+          <b>Company</b>
+          <ul>
+            <li>
+              <a href={evUrl("/terms")}>Terms and Conditions</a>
+            </li>
+            <li>
+              <a href={evUrl("/privacy-policy")}>Privacy Policy</a>
+            </li>
+            <li>
+              <a href={evUrl("/refund-policy")}>Refund Policy</a>
+            </li>
+            <li>
+              <a href={evUrl("/")}>{SISTER_NAME}</a>
+            </li>
+          </ul>
+        </div>
+      </div>
       <div className="wrap">
-        <div>
-          <p>
-            <b>holistic makeover.lk by Mentspire</b>
-          </p>
-          <p>Event Prep&apos;s own home: body, mind, skin and smile. Every provider here is listed in Event Prep on eventvendors.lk.</p>
-          <p>
-            Powered by Mentspire. Contact: <a href="mailto:info@mentspire.com">info@mentspire.com</a>
-          </p>
-        </div>
-        <div>
-          <p>
-            <b>Sister site</b>
-          </p>
-          <p>
-            <a href={evUrl("/")}>eventvendors.lk</a>: event vendors who are free on your date
-          </p>
-          <p>
-            <a href={evUrl("/terms")}>Terms</a> · <a href={evUrl("/privacy-policy")}>Privacy policy</a> · <a href={evUrl("/refund-policy")}>Refund policy</a>
-          </p>
-        </div>
-        <div>
-          <p>
-            <b>Good to know</b>
-          </p>
-          <p>We are not a party to bookings and do not hold payments between providers and customers.</p>
-          <p>General guidance only, not medical advice.</p>
-        </div>
+        <p className="note">
+          We are not a party to bookings and do not hold payments between providers and customers. General guidance only, not medical advice.
+        </p>
+      </div>
+      <div className="wrap company">
+        <span>&copy; 2026 {COMPANY}</span>
       </div>
     </footer>
   );

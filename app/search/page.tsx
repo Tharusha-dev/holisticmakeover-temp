@@ -1,14 +1,19 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { after } from "next/server";
 import { Suspense } from "react";
 import FilterToggle from "@/components/FilterToggle";
+import FlashBanner from "@/components/flash/FlashBanner";
 import ProviderCard from "@/components/ProviderCard";
 import SearchFilters from "@/components/SearchFilters";
 import { getCatalog } from "@/lib/catalog";
+import { categoryByKey, CATEGORY, focusAreas } from "@/lib/catalog-types";
 import { evUrl } from "@/lib/env";
+import { getLiveFlash } from "@/lib/flash";
 import { focusOf } from "@/lib/focus";
 import { PAGE_SIZE, searchProviders } from "@/lib/search";
-import { buildSearch, filterCount, parseSearch, type SearchState } from "@/lib/search-params";
+import { caller, partner } from "@/lib/partner";
+import { buildSearch, filterCount, parseSearch, usedFilters, type SearchState } from "@/lib/search-params";
 import { formatDate } from "@/lib/time";
 
 export const metadata: Metadata = {
@@ -29,8 +34,14 @@ async function Results({ searchParams }: PageProps<"/search">) {
   const catalog = await getCatalog();
   const { type, rows, total, timed } = await searchProviders(catalog, state);
   if (!type) state.type = "";
+  const flashLive = (await getLiveFlash()).some((o) => o.groups.includes(CATEGORY));
 
-  // the provider's profile on eventvendors.lk opens on the same date and location
+  // counted in the eventvendors.lk admin's analytics, with that site's searches
+  const who = await caller();
+  const categoryId = categoryByKey(catalog, CATEGORY)?.id;
+  if (categoryId) after(() => partner("event", { type: "search", categoryId, filters: usedFilters(state), resultCount: total }, who).catch((e) => console.error("search event", e)));
+
+  // the provider's profile opens on the same date and location
   const carry = new URLSearchParams();
   if (state.date) {
     carry.set("date", state.date);
@@ -52,12 +63,12 @@ async function Results({ searchParams }: PageProps<"/search">) {
             <Link href="/">Home</Link> / Find a provider
           </div>
           <h1>{type ? type.name : "Find a provider"}</h1>
-          <p className="muted">{type ? focusOf(type.key).blurb : "Body, mind, skin and smile: every Event Prep provider on eventvendors.lk."}</p>
+          <p className="muted">{type ? focusOf(type.key).blurb : "Body, mind, skin, hair and smile: every Event Prep provider, on both websites."}</p>
           <nav className="tabs" aria-label="Focus area">
             <Link href={`/search?${buildSearch({ ...state, type: "", attrs: {}, gender: "", page: 1 })}`} aria-current={!type ? "page" : undefined}>
               All
             </Link>
-            {catalog.types.map((t) => (
+            {focusAreas(catalog).map((t) => (
               <Link key={t.key} href={`/search?${buildSearch({ ...state, type: t.key, attrs: {}, page: 1 })}`} aria-current={type?.key === t.key ? "page" : undefined}>
                 {t.name}
               </Link>
@@ -72,6 +83,17 @@ async function Results({ searchParams }: PageProps<"/search">) {
         </FilterToggle>
 
         <section aria-live="polite" aria-label="Results">
+          <FlashBanner category={CATEGORY} />
+          {(flashLive || state.flash) && (
+            <nav className="pill-row" aria-label="Flash offer">
+              <Link href={`/search?${buildSearch({ ...state, flash: false, page: 1 })}`} aria-current={!state.flash ? "page" : undefined}>
+                All providers
+              </Link>
+              <Link href={`/search?${buildSearch({ ...state, flash: true, page: 1 })}`} aria-current={state.flash ? "page" : undefined}>
+                Flash offer providers
+              </Link>
+            </nav>
+          )}
           <div className="res-top">
             <p className="res-count">
               {total === 1 ? "1 provider" : `${total} providers`}
@@ -79,7 +101,7 @@ async function Results({ searchParams }: PageProps<"/search">) {
                 <span className="muted small" style={{ fontWeight: 500 }}>
                   {" "}
                   free on {formatDate(state.date)}
-                  {timed ? `, ${state.start} to ${state.end}` : ""}
+                  {timed ? `, ${state.start} to ${state.end}` : " (all day)"}
                 </span>
               )}
             </p>
@@ -110,7 +132,9 @@ async function Results({ searchParams }: PageProps<"/search">) {
             </nav>
           )}
 
-          <p className="ev-note">Profiles, availability and booking requests open on eventvendors.lk, where every provider here is listed in Event Prep.</p>
+          <p className="ev-note">
+            Every provider here is also listed in Event Prep on eventvendors.lk. Are you a provider? <a href={evUrl("/join", "?category=event_prep")}>List your service</a>.
+          </p>
         </section>
       </div>
     </>
@@ -122,7 +146,7 @@ function EmptyState({ state }: { state: SearchState }) {
   return (
     <div className="empty">
       <strong>{hasFilters ? "No providers match these filters yet." : state.type ? "No providers in this focus area yet." : "No providers listed yet."}</strong>
-      <span>{hasFilters ? "Try removing the date, or widening the location." : "Providers are joining now. Try another focus area."}</span>
+      <span>{hasFilters ? "Try another date, a nearby town or Online." : "Providers are joining now. Try another focus area."}</span>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "center" }}>
         {state.date && (
           <Link className="btn primary sm" href={`/search?${buildSearch({ ...state, date: "", start: "", end: "", page: 1 })}`}>

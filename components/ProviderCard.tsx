@@ -1,5 +1,6 @@
+import Link from "next/link";
 import { CheckIcon } from "@/components/icons";
-import { profileUrl } from "@/lib/env";
+import { profilePath } from "@/lib/env";
 import { imageUrl } from "@/lib/image-url";
 import type { Database } from "@/lib/supabase/database.types";
 
@@ -16,15 +17,12 @@ function initials(name: string) {
   );
 }
 
-/**
- * One search result. The card links to NEXT_PUBLIC_PROFILE_URL (the provider's eventvendors.lk page by
- * default), carrying the date and location the customer chose.
- */
+/** One search result. The card opens the provider's profile here, carrying the date and location the customer chose. */
 export default function ProviderCard({ row, query = "" }: { row: ProviderRow; query?: string }) {
   const img = imageUrl(row.profile_image_id, "thumbnail");
   const flash = row.flash_pct != null ? Number(row.flash_pct) : null;
   return (
-    <a className="card" href={profileUrl(row.username, query)}>
+    <Link className="card" href={profilePath(row.username, query)}>
       <div className="top">
         <div className="avatar">
           {img ? (
@@ -72,8 +70,8 @@ export default function ProviderCard({ row, query = "" }: { row: ProviderRow; qu
           )}
           {flash != null && <span className="pill flash">Flash offer: {Math.round(flash * 10) / 10}% off</span>}
         </span>
-        <span className="go">View on eventvendors.lk ↗</span>
+        <span className="go">View profile</span>
       </div>
-    </a>
+    </Link>
   );
 }
