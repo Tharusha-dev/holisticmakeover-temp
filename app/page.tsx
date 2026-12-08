@@ -8,7 +8,7 @@ import { getCatalog } from "@/lib/catalog";
 import { categoryByKey, CATEGORY, focusAreas } from "@/lib/catalog-types";
 import { COMPANY, SISTER_NAME, SITE_DOMAIN, SITE_NAME } from "@/lib/company";
 import { evUrl } from "@/lib/env";
-import { type Facts, getFacts, hasMemberDiscount, pct, planEvery, planPrice } from "@/lib/facts";
+import { type Facts, getFacts, hasMemberDiscount, pct, planAbout, planEvery, planPrice } from "@/lib/facts";
 import { focusOf, focusWords } from "@/lib/focus";
 import { featuredProviders } from "@/lib/search";
 
@@ -35,7 +35,7 @@ function faq(f: Facts, member: boolean): Faq[] {
   if (f.listing)
     list.push([
       "How much does it cost to list my business?",
-      `${planPrice(f.listing)} ${planEvery(f.listing)}, nett, featured on both websites.${f.video ? ` An optional profile video costs ${planPrice(f.video)}, one time.` : ""} No commission.`,
+      `${planPrice(f.listing)} ${planEvery(f.listing)}${planAbout(f.listing)}, nett, featured on both websites.${f.video ? ` An optional profile video costs ${planPrice(f.video)}, one time.` : ""} No commission.`,
     ]);
   list.push(["Is this medical advice?", "No. Content here is general guidance. Check with your doctor before starting a new programme or treatment."]);
   return list;
@@ -308,7 +308,7 @@ export default async function Home() {
               <div className="pcard">
                 <span className="tag-pill teal">Listing</span>
                 <strong>{planPrice(facts.listing)}</strong>
-                <p>Paid {planEvery(facts.listing)}, nett. Featured on both websites.</p>
+                <p>{`Paid ${planEvery(facts.listing)}${planAbout(facts.listing)}, nett. Featured on both websites.`}</p>
               </div>
             )}
             {facts.video && (
