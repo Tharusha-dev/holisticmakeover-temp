@@ -4,7 +4,7 @@ The sister site of eventvendors.lk for **Event Prep** providers (Physical fitnes
 
 Next.js 16 (App Router, Cache Components) reading the eventvendors.lk Supabase project with the publishable key. It has no secret database key: booking requests, free times, member discount checks and analytics go to eventvendors.lk's partner API, server to server.
 
-## Setup
+## Setup.
 
 ```bash
 pnpm install                 # needs Node 22+
