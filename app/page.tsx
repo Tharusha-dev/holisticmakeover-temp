@@ -11,11 +11,12 @@ import { evUrl } from "@/lib/env";
 import { type Facts, getFacts, hasMemberDiscount, pct, planAbout, planEvery, planPrice } from "@/lib/facts";
 import { focusOf, focusWords } from "@/lib/focus";
 import { featuredProviders } from "@/lib/search";
+import { SHOW_MEMBER_TIERS_ON_HOME } from "@/lib/site-config";
 
 type Faq = [q: string, a: string];
 
 /** The questions at the foot of the page. Prices and discounts are the admin's current ones. */
-function faq(f: Facts, member: boolean): Faq[] {
+function faq(f: Facts, tiers: boolean): Faq[] {
   const list: Faq[] = [
     [
       "How do I find a provider?",
@@ -23,14 +24,14 @@ function faq(f: Facts, member: boolean): Faq[] {
     ],
     ["Does it cost anything?", "No. Searching and sending requests are free, there is no booking fee, and you pay the provider directly."],
   ];
-  if (member)
+  if (tiers)
     list.push([
       "What are Silver and Gold members?",
       `Every customer is a Silver member from their first visit and gets ${pct(f.silver)} off with providers who give member discounts. After ${f.goldBookings} verified bookings on ${SITE_DOMAIN} or ${SISTER_NAME} you become Gold and get ${pct(f.gold)} off. One discount applies per booking.`,
     ]);
   list.push([
     "How do the two websites work together?",
-    `Both websites are run by ${COMPANY} and share one listing per provider. You can find, view and book a provider on either one${member ? ", and your membership works on both" : ""}.`,
+    `Both websites are run by ${COMPANY} and share one listing per provider. You can find, view and book a provider on either one${tiers ? ", and your membership works on both" : ""}.`,
   ]);
   if (f.listing)
     list.push([
@@ -54,6 +55,8 @@ export default async function Home() {
   const [catalog, featured, facts] = await Promise.all([getCatalog(), featuredProviders(), getFacts()]);
   const areas = focusAreas(catalog);
   const member = hasMemberDiscount(facts);
+  // names Silver and Gold and their rates; without it the page only says "a discount" (lib/site-config)
+  const tiers = member && SHOW_MEMBER_TIERS_ON_HOME;
   const words = focusWords(areas.map((a) => a.key));
   const trust = ["Verified providers", "Free to search and request", "No booking fees", ...(member ? ["Member discounts"] : [])];
 
@@ -62,14 +65,14 @@ export default async function Home() {
     ["Verified providers", "Our team checks every business and adds a Verified badge."],
     ["Your choice of provider", "Filter for a female or male trainer or therapist, and by language."],
   ];
-  if (member) why.push(["Save as a member", `${pct(facts.silver)} off from your first visit, and ${pct(facts.gold)} as a Gold member.`]);
+  if (tiers) why.push(["Save as a member", `${pct(facts.silver)} off from your first visit, and ${pct(facts.gold)} as a Gold member.`]);
 
   const usps: [title: string, text: string][] = [
     ["Both sites", `Featured here and in Event Prep on ${SISTER_NAME}, for one price.`],
     ["Found by specialty", "Customers filter by what you offer, such as Strength or Toning."],
     ["Search by date", "Customers see you when you have time for them."],
     ["Booking requests", "Each request arrives by email with the details and a Booking ID."],
-    ["Direct", member ? `No commission. Instead, give members ${pct(facts.silver)} (Silver) or ${pct(facts.gold)} (Gold) off.` : "Customers contact and pay you directly. No commission."],
+    ["Direct", tiers ? `No commission. Instead, give members ${pct(facts.silver)} (Silver) or ${pct(facts.gold)} (Gold) off.` : member ? "No commission. Instead, give our members a discount." : "Customers contact and pay you directly. No commission."],
     ["Verified", "Our team checks each business and adds a Verified badge. New listings start as Unverified."],
   ];
   if (facts.video) usps.push(["Profile video", "Filmed by our team, for your page and your social media."]);
@@ -246,7 +249,7 @@ export default async function Home() {
         </div>
       </section>
 
-      {member && (
+      {tiers && (
         <section className="band soft" id="members" aria-labelledby="mem-title">
           <div className="wrap">
             <div className="head">
@@ -320,8 +323,8 @@ export default async function Home() {
             )}
             <div className="pcard">
               <span className="tag-pill lilac">No commission</span>
-              <strong>{member ? `${pct(facts.silver)} / ${pct(facts.gold)}` : "0%"}</strong>
-              <p>{member ? "Instead, give our Silver and Gold members a discount." : "You keep everything the customer pays you."}</p>
+              <strong>{tiers ? `${pct(facts.silver)} / ${pct(facts.gold)}` : "0%"}</strong>
+              <p>{tiers ? "Instead, give our Silver and Gold members a discount." : member ? "Instead, give our members a discount." : "You keep everything the customer pays you."}</p>
             </div>
           </div>
           <div className="pro-cta">
@@ -330,7 +333,7 @@ export default async function Home() {
             </a>
             <span>
               Sign-up and your dashboard are on {SISTER_NAME}. Pay by card (PayHere), payment link or bank transfer.
-              {member && ` No commission. Instead, give our members ${pct(facts.silver)} (Silver) or ${pct(facts.gold)} (Gold) off.`}
+              {tiers ? ` No commission. Instead, give our members ${pct(facts.silver)} (Silver) or ${pct(facts.gold)} (Gold) off.` : member && " No commission. Instead, give our members a discount."}
             </span>
           </div>
         </div>
@@ -342,7 +345,7 @@ export default async function Home() {
             <h2 id="faq-title">Questions</h2>
           </div>
           <div className="faq">
-            {faq(facts, member).map(([q, a]) => (
+            {faq(facts, tiers).map(([q, a]) => (
               <details key={q}>
                 <summary>{q}</summary>
                 <p>{a}</p>
