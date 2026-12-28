@@ -13,10 +13,10 @@ export type Plan = { amountLkr: number; periodMonths: number; note: string | nul
   lkrRate: number;
 };
 export type Facts = {
-  /** Event Prep member discounts, in percent (0: none) */
+  /** Event Prep customer discounts: silver is every customer, gold a repeat customer, in percent (0: none) */
   silver: number;
   gold: number;
-  /** verified bookings needed for Gold */
+  /** verified bookings needed to be a repeat customer */
   goldBookings: number;
   listing: Plan | null;
   /** the optional profile video, when the admin offers it */

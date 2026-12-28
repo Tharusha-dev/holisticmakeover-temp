@@ -3,7 +3,7 @@
  * eventvendors.lk (keys below); an area added there still shows, with a generic icon and blurb.
  */
 
-export type IconName = "body" | "mind" | "skin" | "hair" | "smile" | "spark";
+export type IconName = "body" | "mind" | "skin" | "hair" | "smile" | "learn" | "coach" | "spark";
 
 export const FOCUS: Record<string, { icon: IconName; blurb: string; word?: string }> = {
   physical_fitness: { icon: "body", word: "Body", blurb: "Gyms, personal trainers, group classes, running clubs and nutritionists" },
@@ -11,6 +11,8 @@ export const FOCUS: Record<string, { icon: IconName; blurb: string; word?: strin
   skin_care: { icon: "skin", word: "Skin", blurb: "Estheticians, skin care clinics, spa and Ayurveda" },
   hair_care: { icon: "hair", word: "Hair", blurb: "Hair clinics, hair growth and scalp care" },
   dental_care: { icon: "smile", word: "Smile", blurb: "Cosmetic dentists, whitening and orthodontists" },
+  academy: { icon: "learn", blurb: "Courses, workshops and certificates from academies, institutes and associations" },
+  coach: { icon: "coach", blurb: "Singing, music, speech, drama and public speaking lessons" },
 };
 
 export function focusOf(key: string) {

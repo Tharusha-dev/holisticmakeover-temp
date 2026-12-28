@@ -8,7 +8,7 @@ import ProviderCard from "@/components/ProviderCard";
 import SearchFilters from "@/components/SearchFilters";
 import { getCatalog } from "@/lib/catalog";
 import { categoryByKey, CATEGORY, focusAreas } from "@/lib/catalog-types";
-import { evUrl } from "@/lib/env";
+import { LIST_URL } from "@/lib/env";
 import { getLiveFlash } from "@/lib/flash";
 import { focusOf } from "@/lib/focus";
 import { PAGE_SIZE, searchProviders } from "@/lib/search";
@@ -63,7 +63,7 @@ async function Results({ searchParams }: PageProps<"/search">) {
             <Link href="/">Home</Link> / Find a provider
           </div>
           <h1>{type ? type.name : "Find a provider"}</h1>
-          <p className="muted">{type ? focusOf(type.key).blurb : "Body, mind, skin, hair and smile: every Event Prep provider, on both websites."}</p>
+          <p className="muted">{type ? focusOf(type.key).blurb : "Body, mind, skin, hair and smile, plus academies and coaches: every provider is on both websites."}</p>
           <nav className="tabs" aria-label="Focus area">
             <Link href={`/search?${buildSearch({ ...state, type: "", attrs: {}, gender: "", page: 1 })}`} aria-current={!type ? "page" : undefined}>
               All
@@ -133,7 +133,7 @@ async function Results({ searchParams }: PageProps<"/search">) {
           )}
 
           <p className="ev-note">
-            Every provider here is also listed in Event Prep on eventvendors.lk. Are you a provider? <a href={evUrl("/join", "?category=event_prep")}>List your service</a>.
+            Every provider here is also listed in Event Prep on eventvendors.lk. Are you a provider? <a href={LIST_URL}>List your service</a>.
           </p>
         </section>
       </div>
@@ -159,7 +159,7 @@ function EmptyState({ state }: { state: SearchState }) {
           </Link>
         )}
         {!hasFilters && (
-          <a className="btn ghost sm" href={evUrl("/join", "?category=event_prep")}>
+          <a className="btn ghost sm" href={LIST_URL}>
             List your service
           </a>
         )}

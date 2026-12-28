@@ -20,6 +20,9 @@ export function evUrl(path: string, query = "") {
   return EVENTVENDORS_URL + path + query;
 }
 
+/** Where "List your service" goes: the sign-up on eventvendors.lk, open at the Event Prep types. */
+export const LIST_URL = evUrl("/join", "?category=event_prep");
+
 /** An Event Prep provider's profile on this site: /<username>, with the customer's date and location. */
 export function profilePath(username: string, query = "") {
   return "/" + encodeURIComponent(username) + query;

@@ -10,7 +10,7 @@ export type ProfileData = {
   id: string;
   username: string;
   displayName: string;
-  /** gives Silver and Gold member discounts */
+  /** gives the customer discounts */
   loyaltyPartner: boolean;
   bio: string;
   gender: "female" | "male" | null;

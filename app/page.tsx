@@ -7,7 +7,7 @@ import WherePicker from "@/components/WherePicker";
 import { getCatalog } from "@/lib/catalog";
 import { categoryByKey, CATEGORY, focusAreas } from "@/lib/catalog-types";
 import { COMPANY, SISTER_NAME, SITE_DOMAIN, SITE_NAME } from "@/lib/company";
-import { evUrl } from "@/lib/env";
+import { evUrl, LIST_URL } from "@/lib/env";
 import { type Facts, getFacts, hasMemberDiscount, pct, planAbout, planEvery, planPrice } from "@/lib/facts";
 import { focusOf, focusWords } from "@/lib/focus";
 import { featuredProviders } from "@/lib/search";
@@ -26,12 +26,12 @@ function faq(f: Facts, tiers: boolean): Faq[] {
   ];
   if (tiers)
     list.push([
-      "What are Silver and Gold members?",
-      `Every customer is a Silver member from their first visit and gets ${pct(f.silver)} off with providers who give member discounts. After ${f.goldBookings} verified bookings on ${SITE_DOMAIN} or ${SISTER_NAME} you become Gold and get ${pct(f.gold)} off. One discount applies per booking.`,
+      "What discount do I get?",
+      `Every customer gets ${pct(f.silver)} off with providers who give discounts. Repeat customers, with ${f.goldBookings} verified bookings on ${SITE_DOMAIN} or ${SISTER_NAME} including at least one venue, get ${pct(f.gold)} off. One discount applies per booking.`,
     ]);
   list.push([
     "How do the two websites work together?",
-    `Both websites are run by ${COMPANY} and share one listing per provider. You can find, view and book a provider on either one${tiers ? ", and your membership works on both" : ""}.`,
+    `Both websites are run by ${COMPANY} and share one listing per provider. You can find, view and book a provider on either one${tiers ? ", and your discount works on both" : ""}.`,
   ]);
   if (f.listing)
     list.push([
@@ -55,28 +55,29 @@ export default async function Home() {
   const [catalog, featured, facts] = await Promise.all([getCatalog(), featuredProviders(), getFacts()]);
   const areas = focusAreas(catalog);
   const member = hasMemberDiscount(facts);
-  // names Silver and Gold and their rates; without it the page only says "a discount" (lib/site-config)
+  // gives the rates; without it the page only says "a discount" (lib/site-config)
   const tiers = member && SHOW_MEMBER_TIERS_ON_HOME;
   const words = focusWords(areas.map((a) => a.key));
-  const trust = ["Verified providers", "Free to search and request", "No booking fees", ...(member ? ["Member discounts"] : [])];
+  const trust = ["Verified providers", "Free to search and request", "No booking fees", ...(member ? ["Customer discounts"] : [])];
 
   const why: [title: string, text: string][] = [
     ["Find by specialty", "Strength, Toning, Yoga, Bridal glow and more."],
     ["Verified providers", "Our team checks every business and adds a Verified badge."],
     ["Your choice of provider", "Filter for a female or male trainer or therapist, and by language."],
   ];
-  if (tiers) why.push(["Save as a member", `${pct(facts.silver)} off from your first visit, and ${pct(facts.gold)} as a Gold member.`]);
+  if (tiers) why.push(["Save on every booking", `${pct(facts.silver)} off for every customer, and ${pct(facts.gold)} for repeat customers.`]);
 
   const usps: [title: string, text: string][] = [
-    ["Both sites", `Featured here and in Event Prep on ${SISTER_NAME}, for one price.`],
+    ["Both sites", `Featured here and in Event Prep on ${SISTER_NAME}, with one listing.`],
     ["Found by specialty", "Customers filter by what you offer, such as Strength or Toning."],
     ["Search by date", "Customers see you when you have time for them."],
     ["Booking requests", "Each request arrives by email with the details and a Booking ID."],
-    ["Direct", tiers ? `No commission. Instead, give members ${pct(facts.silver)} (Silver) or ${pct(facts.gold)} (Gold) off.` : member ? "No commission. Instead, give our members a discount." : "Customers contact and pay you directly. No commission."],
+    ["Direct", tiers ? `No commission. Instead, give every customer ${pct(facts.silver)} off, and repeat customers ${pct(facts.gold)}.` : member ? "No commission. Instead, give our customers a discount." : "Customers contact and pay you directly. No commission."],
     ["Verified", "Our team checks each business and adds a Verified badge. New listings start as Unverified."],
   ];
+  const listing = facts.listing;
   if (facts.video) usps.push(["Profile video", "Filmed by our team, for your page and your social media."]);
-  if (facts.listing) usps.push([facts.listing.periodMonths === 12 ? "One yearly price" : "One flat price", `${planPrice(facts.listing)} ${planEvery(facts.listing)}. No monthly bills.`]);
+  if (listing) usps.push([listing.periodMonths === 12 ? "One yearly price" : "One flat price", `${planPrice(listing)} ${planEvery(listing)}. No monthly bills.`]);
 
   return (
     <>
@@ -89,8 +90,8 @@ export default async function Home() {
               <span className="cap">{words}.</span> <em>Ready for the big day.</em>
             </h1>
             <p className="lead">
-              Trainers, yoga and meditation teachers, estheticians, hair clinics and cosmetic dentists who can start weeks or months before your event, or whenever you want a
-              change. Searching and sending requests are free.
+              Trainers, yoga and meditation teachers, estheticians, hair clinics, cosmetic dentists, academies and coaches who can start weeks or months before your event, or
+              whenever you want a change. Searching and sending requests are free.
             </p>
             <ul className="quad" aria-label="The holistic makeover">
               {areas.map((t) => {
@@ -137,7 +138,7 @@ export default async function Home() {
         <div className="wrap">
           <div className="head">
             <h2>Work on one, or combine them all</h2>
-            <p className="lead">{`${areas.length === 5 ? "Five" : areas.length} focus areas. Then filter by specialty, such as Strength, Toning, Yoga or Bridal glow.`}</p>
+            <p className="lead">{"Fitness, calm, skin, hair and smile, plus academies and coaches to learn from. Then filter by specialty, such as Yoga, Bridal glow or Public speaking."}</p>
           </div>
           <div className="areas">
             {areas.map((t, i) => {
@@ -200,7 +201,7 @@ export default async function Home() {
             </li>
             <li>
               <h3>Provider confirms</h3>
-              <p>They reply to agree the details, and you tap “Yes, I booked”.{member && " Members get their discount off the provider’s standard fee."}</p>
+              <p>They reply to agree the details, and you tap “Yes, I booked”.{member && " Your discount comes off the provider’s standard fee."}</p>
             </li>
             <li>
               <h3>Pay the provider</h3>
@@ -253,22 +254,22 @@ export default async function Home() {
         <section className="band soft" id="members" aria-labelledby="mem-title">
           <div className="wrap">
             <div className="head">
-              <h2 id="mem-title">One membership, two websites</h2>
+              <h2 id="mem-title">Save on every booking</h2>
               <p className="lead">
-                Your discounts work here and on {SISTER_NAME}. One discount per booking: the member discount or a flash offer, whichever is higher.
+                Your discounts work here and on {SISTER_NAME}. One discount per booking: this one or a flash offer, whichever is higher.
               </p>
             </div>
             <div className="tiers">
               <div className="tier silver">
-                <span className="tier-k">Silver</span>
+                <span className="tier-k">Every customer</span>
                 <strong>{pct(facts.silver)} off</strong>
-                <p>Every customer, from your first visit. No sign-up needed.</p>
+                <p>From your first booking. No sign-up needed.</p>
               </div>
               <div className="tier gold">
-                <span className="tier-k">Gold</span>
+                <span className="tier-k">Repeat customers</span>
                 <strong>{pct(facts.gold)} off</strong>
                 <p>
-                  After {facts.goldBookings} verified bookings on {SITE_DOMAIN} or {SISTER_NAME}.
+                  {facts.goldBookings} verified bookings on {SITE_DOMAIN} or {SISTER_NAME}, including at least one venue.
                 </p>
               </div>
             </div>
@@ -295,7 +296,7 @@ export default async function Home() {
           <div className="head">
             <h2 id="pro-title">One listing. Two shop windows.</h2>
             <p className="lead">
-              Your listing appears here and in Event Prep on {SISTER_NAME}. Booking requests by email, and no commission{member ? ": instead, a member discount" : ""}.
+              Your listing appears here and in Event Prep on {SISTER_NAME}. Booking requests by email, and no commission{member ? ": instead, a customer discount" : ""}.
             </p>
           </div>
           <div className="usps">
@@ -307,11 +308,11 @@ export default async function Home() {
             ))}
           </div>
           <div className="pcards">
-            {facts.listing && (
+            {listing && (
               <div className="pcard">
                 <span className="tag-pill teal">Listing</span>
-                <strong>{planPrice(facts.listing)}</strong>
-                <p>{`Paid ${planEvery(facts.listing)}${planAbout(facts.listing)}, nett. Featured on both websites.`}</p>
+                <strong>{planPrice(listing)}</strong>
+                <p>{`Paid ${listing.periodMonths === 12 ? "once a year" : planEvery(listing)}${planAbout(listing)}, nett. Featured on both websites.`}</p>
               </div>
             )}
             {facts.video && (
@@ -324,16 +325,16 @@ export default async function Home() {
             <div className="pcard">
               <span className="tag-pill lilac">No commission</span>
               <strong>{tiers ? `${pct(facts.silver)} / ${pct(facts.gold)}` : "0%"}</strong>
-              <p>{tiers ? "Instead, give our Silver and Gold members a discount." : member ? "Instead, give our members a discount." : "You keep everything the customer pays you."}</p>
+              <p>{tiers ? "Instead, give every customer a discount, and repeat customers a higher one." : member ? "Instead, give our customers a discount." : "You keep everything the customer pays you."}</p>
             </div>
           </div>
           <div className="pro-cta">
-            <a className="btn primary" href={evUrl("/join", "?category=event_prep")}>
+            <a className="btn primary" href={LIST_URL}>
               List your service
             </a>
             <span>
-              Sign-up and your dashboard are on {SISTER_NAME}. Pay by card (PayHere), payment link or bank transfer.
-              {tiers ? ` No commission. Instead, give our members ${pct(facts.silver)} (Silver) or ${pct(facts.gold)} (Gold) off.` : member && " No commission. Instead, give our members a discount."}
+              {`Sign-up and your dashboard are on ${SISTER_NAME}.`}
+              {tiers ? ` No commission. Instead, give every customer ${pct(facts.silver)} off, and repeat customers ${pct(facts.gold)}.` : member && " No commission. Instead, give our customers a discount."}
             </span>
           </div>
         </div>

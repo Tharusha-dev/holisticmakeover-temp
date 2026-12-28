@@ -2,7 +2,7 @@ import Link from "next/link";
 import { getCatalog } from "@/lib/catalog";
 import { focusAreas } from "@/lib/catalog-types";
 import { ADDRESS, COMPANY, CONTACT_EMAIL, PHONE, PHONE_HREF, SISTER_NAME, SITE_NAME, TAGLINE } from "@/lib/company";
-import { evUrl } from "@/lib/env";
+import { evUrl, LIST_URL } from "@/lib/env";
 
 /** Four columns: the site and company, the focus areas (from the catalog), providers, company links. */
 export default async function SiteFooter() {
@@ -39,10 +39,10 @@ export default async function SiteFooter() {
           <b>For providers</b>
           <ul>
             <li>
-              <a href={evUrl("/join", "?category=event_prep")}>List your service</a>
+              <a href={LIST_URL}>List your service</a>
             </li>
             <li>
-              <Link href="/#providers">Pricing</Link>
+              <Link href="/#providers">What you get</Link>
             </li>
             <li>
               <a href={evUrl("/", "#signin")}>Provider sign in</a>

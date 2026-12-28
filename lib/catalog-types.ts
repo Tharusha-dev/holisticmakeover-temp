@@ -7,7 +7,7 @@
 /** The only eventvendors.lk category this site lists: its profiles live here. */
 export const CATEGORY = "event_prep";
 
-export type CategoryKey = "event_services" | "event_prep" | "vendor_support";
+export type CategoryKey = "event_services" | "event_prep";
 
 /** parentId: the parent question's option this one belongs to (dependent questions only) */
 export type Option = { id: number; value: string; label: string; sort: number; hidden: boolean; parentId: number | null };
@@ -52,7 +52,7 @@ export type Catalog = {
   languages: Language[];
 };
 
-export const CATEGORY_KEYS: CategoryKey[] = ["event_services", "event_prep", "vendor_support"];
+export const CATEGORY_KEYS: CategoryKey[] = ["event_services", "event_prep"];
 
 export function isCategoryKey(k: string): k is CategoryKey {
   return (CATEGORY_KEYS as string[]).includes(k);
@@ -112,7 +112,7 @@ export function languagesFor(c: Catalog, t: VendorType | undefined, includeHidde
   return c.languages.filter((l) => (includeHidden || !l.hidden) && (!l.extended || !!t?.extendedLanguages));
 }
 
-/** The focus areas: the Event Prep vendor types. */
+/** The focus areas: the Event Prep vendor types, academies and coaches included. */
 export function focusAreas(c: Catalog) {
   return typesIn(c, CATEGORY);
 }

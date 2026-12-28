@@ -20,6 +20,8 @@ export type Membership = {
   reason: string | null;
   group: string | null;
   loyaltyPartner: boolean;
+  /** a venue: the same discount for every customer (never on this site) */
+  venue: boolean;
   flashPct: number | null;
   rates: { silver: { event_services: number; event_prep: number }; gold: { event_services: number; event_prep: number } };
   progress: { verified: number; hasVenue: boolean; others: number; needOthers: number; windowMonths: number };

@@ -11,7 +11,7 @@ import { colomboToday, HALF_HOURS } from "@/lib/time";
 /**
  * Every Event Prep filter, the same as eventvendors.lk's /search/event_prep sidebar
  * (components/search/SearchForm.tsx there): name or keyword, focus area, when, where (the province,
- * district or town picker), the focus area's questions, then language, provider preference and member
+ * district or town picker), the focus area's questions, then language, provider preference and customer
  * discounts. Options come from the same lookup tables as the provider profiles. Submitting opens
  * /search with the filters in the URL.
  */
@@ -142,7 +142,7 @@ export default function SearchFilters({ catalog, initial }: { catalog: Catalog; 
           <div className="f-chips">
             <label className="f-opt">
               <input type="checkbox" checked={s.discount} onChange={(e) => set({ discount: e.target.checked })} />
-              <span>Member discount providers only</span>
+              <span>Providers with discounts only</span>
             </label>
           </div>
         </Section>

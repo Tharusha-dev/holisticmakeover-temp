@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { SITE_NAME } from "@/lib/company";
-import { evUrl } from "@/lib/env";
+import { evUrl, LIST_URL } from "@/lib/env";
 
 /** The holistic makeover.lk logo (MentSpire playbook), with "by MentSpire" in small type. */
 export function Brand() {
@@ -25,7 +25,7 @@ export default function SiteHeader() {
           <Link href="/#providers">For providers</Link>
           <a href={evUrl("/")}>eventvendors.lk ↗</a>
         </nav>
-        <a className="btn primary" href={evUrl("/join", "?category=event_prep")}>
+        <a className="btn primary" href={LIST_URL}>
           List your service
         </a>
       </div>

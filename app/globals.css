@@ -382,3 +382,11 @@ dl.pfacts dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .site-foot .company { border-top-color: rgba(255, 255, 255, 0.2); margin-top: 18px; color: #d3c8f5; }
 @media (max-width: 860px) { .site-foot .cols { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 520px) { .site-foot .cols { grid-template-columns: 1fr; } }
+
+/* the smallest phones: the logo and the button share one line */
+@media (max-width: 400px) {
+  .site-head .bar { gap: 8px; }
+  .site-head .brand { min-width: 0; flex: 0 1 auto; }
+  .site-head .brand img { width: 160px; height: auto; }
+  .site-head .btn { padding-inline: 11px; font-size: 13px; white-space: nowrap; }
+}

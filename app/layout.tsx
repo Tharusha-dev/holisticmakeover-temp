@@ -10,7 +10,7 @@ const poppins = Poppins({ variable: "--font-poppins", subsets: ["latin"], weight
 
 export const metadata: Metadata = {
   title: { default: "holistic makeover.lk | Body, mind, skin, hair and smile for the big day", template: "%s | holistic makeover.lk" },
-  description: "Find trainers, yoga and meditation teachers, estheticians, hair clinics and cosmetic dentists in Sri Lanka who can start weeks or months before your event. Searching and sending requests are free.",
+  description: "Find trainers, yoga and meditation teachers, estheticians, hair clinics, cosmetic dentists, academies and coaches in Sri Lanka who can start weeks or months before your event. Searching and sending requests are free.",
 };
 
 export const viewport: Viewport = {

@@ -494,7 +494,7 @@ function BookingForm({ vendorId, vendorName, eventTypes, locations, prefill, bla
 
       <div className="book-foot">
         <div className="alert warn small">
-          This sends a <strong>tentative booking request</strong>. No payment is taken. Member discounts come off the vendor&apos;s standard fee and do not apply on the
+          This sends a <strong>tentative booking request</strong>. No payment is taken. Discounts come off the vendor&apos;s standard fee and do not apply on the
           vendor&apos;s blackout dates. No account or password needed.
         </div>
         <Turnstile onToken={setCaptcha} resetKey={captchaReset} />
@@ -521,8 +521,8 @@ function BookingForm({ vendorId, vendorName, eventTypes, locations, prefill, bla
 const looksComplete = (email: string, phone: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim()) && phone.replace(/\D/g, "").length >= 9;
 
 /**
- * The tier message above the submit button. The customer checks it with a button once email and
- * mobile are filled in (no lookup on every keystroke); the server decides Silver or Gold from them
+ * The discount message above the submit button. The customer checks it with a button once email and
+ * mobile are filled in (no lookup on every keystroke); the server decides from them whether this is a repeat customer
  * and applies the same rule on send, so skipping the check never loses a discount.
  */
 function MembershipNotice({ vendorId, email, phone, isBlackout }: { vendorId: string; email: string; phone: string; isBlackout: boolean }) {
@@ -547,40 +547,45 @@ function MembershipNotice({ vendorId, email, phone, isBlackout }: { vendorId: st
         <button type="button" className="btn-s btn-sm" disabled={!ready || checking} onClick={check}>
           {checking ? "Checking…" : "Check for discounts"}
         </button>
-        {!ready && <span className="small muted">Enter your email and phone to check your member discount.</span>}
+        {!ready && <span className="small muted">Enter your email and phone to check your discount.</span>}
       </div>
     );
   }
   if (m.error) return <p className="small muted">{m.error}</p>;
   const d = m.data;
   // the customer asked, so say something; a block is never revealed
-  if (!d || d.reason === "hidden" || d.reason === "no_group") return <p className="small muted">No member discount shows for this booking. Any discount you qualify for is still worked out when you send the request.</p>;
+  if (!d || d.reason === "hidden" || d.reason === "no_group") return <p className="small muted">No discount shows for this booking. Any discount you qualify for is still worked out when you send the request.</p>;
 
-  if (d.source === "flash") {
+  const p = d.progress;
+  const bookings = p.needOthers + 1;
+  if (d.source === "none" || d.pct <= 0) {
     return (
-      <div className="tier-msg flash" aria-live="polite">
-        <strong>Flash offer: you get {pct(d.pct)} off this vendor&apos;s standard fee.</strong>
-        <div>This replaces your Silver or Gold discount because it is higher. It does not apply on the vendor&apos;s blackout dates.</div>
-      </div>
+      <p className="small muted" aria-live="polite">
+        {!d.loyaltyPartner ? "This vendor does not give discounts." : d.reason === "before_start" ? "Discounts have not started yet." : "No discount applies to this booking."}
+      </p>
     );
   }
-
-  const r = d.rates[d.tier];
-  const p = d.progress;
   return (
-    <div className={"tier-msg " + d.tier} aria-live="polite">
-      <strong>Congratulations, you are a {d.tier === "gold" ? "Gold" : "Silver"} member.</strong>
-      <div>
-        You are eligible for {pct(r.event_services)} off event service vendors and {pct(r.event_prep)} off event prep vendors.
-      </div>
-      {!d.loyaltyPartner && <div className="small">This vendor does not give member discounts.</div>}
-      {d.reason === "before_start" && <div className="small">Member discounts have not started yet.</div>}
-      {d.tier === "silver" && (
-        <div className="small" style={{ marginTop: 6 }}>
-          {p.verified === 0
-            ? "No verified bookings found for this email and mobile yet. If you have booked through holistic makeover.lk or eventvendors.lk before, use the same email and mobile as then."
-            : `We found ${p.verified} verified booking${p.verified === 1 ? "" : "s"} in the last ${p.windowMonths} months. Gold needs a venue booking ${p.hasVenue ? "✓" : "(not yet)"} plus ${p.needOthers} more (${Math.min(p.others, p.needOthers)} of ${p.needOthers}).`}
-        </div>
+    <div className={"tier-msg " + (d.source === "flash" ? "flash" : d.tier)} aria-live="polite">
+      <strong>{`You get ${pct(d.pct)} off this vendor’s standard fee.`}</strong>
+      {d.source === "flash" ? (
+        <div>Flash offer: it is higher than the usual discount. It does not apply on the vendor’s blackout dates.</div>
+      ) : d.venue ? (
+        <div>Venues give this discount to every customer.</div>
+      ) : d.tier === "gold" ? (
+        <div>{`Repeat customer: ${bookings} verified bookings on our site, including at least one venue.`}</div>
+      ) : (
+        <>
+          <div>Every customer gets this discount.</div>
+          <div className="small" style={{ marginTop: 6 }}>
+            {`Repeat customers get more: ${bookings} verified bookings on our site, including at least one venue.`}
+          </div>
+          <div className="small">
+            {p.verified === 0
+              ? "We found no verified bookings for this email and phone yet. If you have booked through us before, use the same email and phone."
+              : `You have ${p.verified} so far.`}
+          </div>
+        </>
       )}
     </div>
   );

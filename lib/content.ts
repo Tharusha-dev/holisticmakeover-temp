@@ -1,9 +1,9 @@
-// A copy of eventvendors.lk's lib/content.ts with the site name changed. Only the Event Prep notice, the occasions, event types and link fields are used here.
+// A copy of eventvendors.lk's lib/content.ts with the site name changed. Only the Event Prep, academy and coach notices, the occasions, event types and link fields are used here.
 import type { CategoryKey } from "./catalog-types";
 
 export type NoticeContent = { title: string; lead: string; items: [title: string, text: string][] };
 
-/** "Please read before you book" notices from the original front end, by category (academies have their own). */
+/** "Please read before you book" notices from the original front end, by category (academies and coaches have their own). */
 const EVENT_NOTICE: NoticeContent = {
   title: "Please read before you book",
   lead: "holistic makeover.lk only connects event planners with vendors.",
@@ -53,8 +53,9 @@ const ACADEMY_NOTICE: NoticeContent = {
 };
 
 export function noticeFor(category: CategoryKey, typeKey: string): NoticeContent {
+  if (typeKey === "academy") return ACADEMY_NOTICE;
+  if (typeKey === "coach") return COACH_NOTICE;
   if (category === "event_prep") return PREP_NOTICE;
-  if (category === "vendor_support") return typeKey === "academy" ? ACADEMY_NOTICE : COACH_NOTICE;
   return EVENT_NOTICE;
 }
 
@@ -107,8 +108,7 @@ export const STATUS_HELP: Record<string, string> = {
 
 export const CATEGORY_SLUG_HELP: Record<CategoryKey, string> = {
   event_services: "Bands, DJs, photographers, venues and every other event vendor.",
-  event_prep: "Physical and mental fitness, skin care and dental care before the big day.",
-  vendor_support: "Academies and coaches for event vendors and those who want to become one.",
+  event_prep: "Physical and mental fitness, skin care and dental care before the big day, academies and coaches.",
 };
 
 /** vendor_types.key of Event Coordinator, the only type with a Company name. */

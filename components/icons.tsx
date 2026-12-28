@@ -26,6 +26,18 @@ const PATHS: Record<IconName, React.ReactNode> = {
       <path d="M10.5 18.5c3 3.5 8 3.5 11 0M12 12.5v.5M20 12.5v.5" />
     </>
   ),
+  learn: (
+    <>
+      <path d="M3 12l13-6 13 6-13 6z" />
+      <path d="M8 15v6c0 2 4 4 8 4s8-2 8-4v-6M29 12v7" />
+    </>
+  ),
+  coach: (
+    <>
+      <path d="M5 6h22v15H13l-6 5v-5H5z" />
+      <path d="M11 12h10M11 16h6" />
+    </>
+  ),
   spark: <path d="M16 4v8M16 20v8M4 16h8M20 16h8M8 8l4 4M20 20l4 4M24 8l-4 4M12 20l-4 4" />,
 };
 

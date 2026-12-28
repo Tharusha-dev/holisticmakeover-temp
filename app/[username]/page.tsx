@@ -111,7 +111,7 @@ async function Profile({ params, searchParams }: PageProps<"/[username]">) {
                   <span className="pill plain">Unverified</span>
                 )}
                 {flashPct != null && <span className="pill flash">Flash offer: {pct(Number(flashPct))} off</span>}
-                {profile.loyaltyPartner && <span className="badge t-gold">Member discounts</span>}
+                {profile.loyaltyPartner && <span className="badge t-gold">Customer discounts</span>}
               </div>
             </div>
           </section>
@@ -182,7 +182,7 @@ async function Profile({ params, searchParams }: PageProps<"/[username]">) {
           {!!blackouts?.length && (
             <section className="panel">
               <h2>Discount blackout dates</h2>
-              <p className="small muted mt0">Member discounts don&apos;t apply on a few peak dates, and flash offers don&apos;t either. You can still send a request.</p>
+              <p className="small muted mt0">Customer discounts don&apos;t apply on a few peak dates, and flash offers don&apos;t either. You can still send a request.</p>
               <ul className="bo-list">
                 {blackouts.map((b) => (
                   <li key={b.start_date}>
@@ -229,7 +229,7 @@ function Facts({ profile, catalog }: { profile: ProfileData; catalog: Catalog })
     const text = heads.map((h) => (h ? `${h}: ` : "") + opts.filter((o) => o.group === h).map((o) => o.label).join(", ")).join("; ");
     if (text) rows.push([q.label, text]);
   }
-  if (type.hasGender && profile.gender) rows.push(["Provider", profile.gender === "female" ? "Female" : "Male"]);
+  if (type.hasGender && profile.gender) rows.push([type.key === "coach" ? "Coach" : "Provider", profile.gender === "female" ? "Female" : "Male"]);
   const locs = catalog.locations.filter((l) => profile.locationIds.includes(l.id)).map(shortLabel);
   if (locs.length) rows.push(["Locations served", locs.join(", ")]);
   const langs = catalog.languages.filter((l) => profile.languageIds.includes(l.id)).map((l) => l.name);
