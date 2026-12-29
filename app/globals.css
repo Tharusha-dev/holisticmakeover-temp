@@ -75,7 +75,15 @@ button, select, input { font: inherit; }
 .main-nav a { color: var(--ink); text-decoration: none; font-weight: 500; font-size: 14.5px; }
 .main-nav a:hover, .main-nav a[aria-current="page"] { color: var(--violet-ink); }
 .bar > .btn { white-space: nowrap; }
-@media (max-width: 960px) { .main-nav { display: none; } .bar > .btn { margin-left: auto; } }
+/* a tablet held sideways: everything a little smaller, so the button stays on the screen */
+@media (max-width: 1110px) {
+  .bar { gap: 14px; }
+  .brand img { height: 19px; }
+  .main-nav { gap: 12px; }
+  .main-nav a { font-size: 13.5px; }
+  .bar > .btn { padding-inline: 14px; font-size: 14px; }
+}
+@media (max-width: 1000px) { .main-nav { display: none; } .bar > .btn { margin-left: auto; } }
 @media (max-width: 560px) {
   .bar { gap: 10px; }
   .brand img { height: 16px; }
